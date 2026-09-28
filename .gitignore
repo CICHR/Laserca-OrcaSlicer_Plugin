@@ -1,0 +1,28 @@
+# Copyright (C) 2026 CICHR
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+
+# Build output
+build/
+*.egg-info/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local test files
+*.dxf
+*.gcode
+*.nc
+*.lcrrf.json
+
+*.laserca.json
