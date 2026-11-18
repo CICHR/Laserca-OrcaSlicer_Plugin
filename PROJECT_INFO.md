@@ -3,13 +3,13 @@
 # Project information
 
 - Name: Laserca
-- Version: 1.0.0
+- Version: 1.1.0
 - Author: CICHR
 - License: GNU Affero General Public License v3.0 (AGPL-3.0-only)
 - Type: OrcaSlicer laser workflow plugin
-- Primary platform: Windows
+- Platforms: Windows, Linux, macOS
 - Controller model: Multi-machine / selectable G-code flavor
-- Serial transport: UART / USB
+- Serial transport: UART / USB (Win32 serial on Windows, POSIX serial or pyserial on Linux and macOS)
 - Network transports: Duet / RepRapFirmware, OctoPrint, Moonraker
 - Layer model: only layers containing geometry are kept in the Cuts / Layers list
 - Laser modules: multiple named laser heads per OrcaSlicer printer profile

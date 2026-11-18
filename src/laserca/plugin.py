@@ -3,11 +3,16 @@ from __future__ import annotations
 # Copyright (C) 2026 CICHR
 # SPDX-License-Identifier: AGPL-3.0-only
 
+import codecs
 import ctypes
-from ctypes import wintypes
+import errno
+import functools
+import glob
 import json
 import os
 import re
+import select
+import sys
 import ipaddress
 from pathlib import Path
 import threading
@@ -17,9 +22,33 @@ import urllib.request
 import urllib.error
 import ssl
 if os.name == "nt":
+    from ctypes import wintypes
     import winreg
 else:
+    wintypes = None
     winreg = None
+
+try:
+    import serial
+    import serial.tools.list_ports
+    _HAS_PYSERIAL = True
+except ImportError:
+    serial = None
+    _HAS_PYSERIAL = False
+
+try:
+    import termios
+except ImportError:
+    termios = None
+try:
+    from fontTools.pens.basePen import BasePen
+    from fontTools.ttLib import TTFont
+except ImportError:
+    BasePen = TTFont = None
+
+# The host blocks imports made after the plugin has loaded, so codecs are resolved here.
+for _encoding in ("utf_8_sig", "cp1250", "cp1252"):
+    codecs.lookup(_encoding)
 
 import orca
 
@@ -53,32 +82,33 @@ def _tr(text: str) -> str:
 
 
 
-class OPENFILENAMEW(ctypes.Structure):
-    _fields_ = [
-        ("lStructSize", wintypes.DWORD),
-        ("hwndOwner", wintypes.HWND),
-        ("hInstance", wintypes.HINSTANCE),
-        ("lpstrFilter", wintypes.LPCWSTR),
-        ("lpstrCustomFilter", wintypes.LPWSTR),
-        ("nMaxCustFilter", wintypes.DWORD),
-        ("nFilterIndex", wintypes.DWORD),
-        ("lpstrFile", wintypes.LPWSTR),
-        ("nMaxFile", wintypes.DWORD),
-        ("lpstrFileTitle", wintypes.LPWSTR),
-        ("nMaxFileTitle", wintypes.DWORD),
-        ("lpstrInitialDir", wintypes.LPCWSTR),
-        ("lpstrTitle", wintypes.LPCWSTR),
-        ("Flags", wintypes.DWORD),
-        ("nFileOffset", wintypes.WORD),
-        ("nFileExtension", wintypes.WORD),
-        ("lpstrDefExt", wintypes.LPCWSTR),
-        ("lCustData", wintypes.LPARAM),
-        ("lpfnHook", ctypes.c_void_p),
-        ("lpTemplateName", wintypes.LPCWSTR),
-        ("pvReserved", ctypes.c_void_p),
-        ("dwReserved", wintypes.DWORD),
-        ("FlagsEx", wintypes.DWORD),
-    ]
+if os.name == "nt":
+    class OPENFILENAMEW(ctypes.Structure):
+        _fields_ = [
+            ("lStructSize", wintypes.DWORD),
+            ("hwndOwner", wintypes.HWND),
+            ("hInstance", wintypes.HINSTANCE),
+            ("lpstrFilter", wintypes.LPCWSTR),
+            ("lpstrCustomFilter", wintypes.LPWSTR),
+            ("nMaxCustFilter", wintypes.DWORD),
+            ("nFilterIndex", wintypes.DWORD),
+            ("lpstrFile", wintypes.LPWSTR),
+            ("nMaxFile", wintypes.DWORD),
+            ("lpstrFileTitle", wintypes.LPWSTR),
+            ("nMaxFileTitle", wintypes.DWORD),
+            ("lpstrInitialDir", wintypes.LPCWSTR),
+            ("lpstrTitle", wintypes.LPCWSTR),
+            ("Flags", wintypes.DWORD),
+            ("nFileOffset", wintypes.WORD),
+            ("nFileExtension", wintypes.WORD),
+            ("lpstrDefExt", wintypes.LPCWSTR),
+            ("lCustData", wintypes.LPARAM),
+            ("lpfnHook", ctypes.c_void_p),
+            ("lpTemplateName", wintypes.LPCWSTR),
+            ("pvReserved", ctypes.c_void_p),
+            ("dwReserved", wintypes.DWORD),
+            ("FlagsEx", wintypes.DWORD),
+        ]
 
 
 OFN_EXPLORER = 0x00080000
@@ -92,9 +122,26 @@ def _dialog_filter(parts: list[tuple[str, str]]) -> str:
     return "\0".join(x for pair in parts for x in pair) + "\0\0"
 
 
+def _user_dialog_dir() -> Path:
+    home = Path.home()
+    for name in ("Downloads", "Documents"):
+        folder = home / name
+        if folder.is_dir():
+            return folder
+    return home
+
+
+class NativeDialogUnavailable(RuntimeError):
+    pass
+
+
+def _native_picker_available() -> bool:
+    return os.name == "nt"
+
+
 def _open_file(title: str, parts: list[tuple[str, str]], default_ext: str = "") -> str | None:
     if os.name != "nt":
-        raise RuntimeError("This plugin uses native Windows dialogs.")
+        raise NativeDialogUnavailable("This system has no native file dialog.")
     buf = ctypes.create_unicode_buffer(32768)
     filt = ctypes.create_unicode_buffer(_dialog_filter(parts))
     ofn = OPENFILENAMEW()
@@ -111,7 +158,7 @@ def _open_file(title: str, parts: list[tuple[str, str]], default_ext: str = "") 
 
 def _save_file(title: str, parts: list[tuple[str, str]], default_ext: str, suggested: str) -> str | None:
     if os.name != "nt":
-        raise RuntimeError("This plugin uses native Windows dialogs.")
+        raise NativeDialogUnavailable("This system has no native file dialog.")
     buf = ctypes.create_unicode_buffer(32768)
     buf.value = suggested
     filt = ctypes.create_unicode_buffer(_dialog_filter(parts))
@@ -125,6 +172,11 @@ def _save_file(title: str, parts: list[tuple[str, str]], default_ext: str, sugge
     ofn.lpstrDefExt = default_ext
     ofn.Flags = OFN_EXPLORER | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT
     return buf.value if ctypes.windll.comdlg32.GetSaveFileNameW(ctypes.byref(ofn)) else None
+
+
+def _resolve_user_path(path: str) -> Path:
+    file = Path(path).expanduser()
+    return file if file.is_absolute() else _user_dialog_dir() / file
 
 
 def _read_text(path: str) -> str:
@@ -285,23 +337,184 @@ class NativeSerial:
         return bytes(buf.raw[:got.value])
 
 
-def _list_ports() -> list[str]:
-    if os.name != "nt":
-        return []
-    result: set[str] = set()
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DEVICEMAP\SERIALCOMM") as key:
-            i = 0
-            while True:
+class PosixSerial:
+    """Standard-library POSIX serial I/O for installations without pyserial."""
+
+    def __init__(self, port: str, baud: int):
+        self.port, self.baud, self.fd = port, int(baud), None
+        self._original = None
+
+    @property
+    def is_open(self) -> bool:
+        return self.fd is not None
+
+    def open(self) -> None:
+        if self.is_open:
+            return
+        if termios is None:
+            raise RuntimeError("POSIX serial ports are not available on this system.")
+        speed = getattr(termios, "B" + str(self.baud), None)
+        if speed is None:
+            raise RuntimeError(f"Unsupported serial baud rate {self.baud}; install pyserial for custom rates.")
+        fd = os.open(self.port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        try:
+            self._original = termios.tcgetattr(fd)
+            attr = termios.tcgetattr(fd)
+            attr[0] = termios.IGNPAR
+            attr[1] = 0
+            attr[2] = (attr[2] & ~(termios.PARENB | termios.CSTOPB | termios.CSIZE)) | termios.CS8 | termios.CLOCAL | termios.CREAD
+            attr[3] = 0
+            attr[4] = attr[5] = speed
+            attr[6][termios.VMIN] = 0
+            attr[6][termios.VTIME] = 0
+            termios.tcsetattr(fd, termios.TCSANOW, attr)
+            termios.tcflush(fd, termios.TCIOFLUSH)
+            self.fd = fd
+        except Exception:
+            os.close(fd)
+            raise
+
+    def close(self) -> None:
+        if self.fd is None:
+            return
+        fd, self.fd = self.fd, None
+        try:
+            if self._original is not None:
+                termios.tcsetattr(fd, termios.TCSANOW, self._original)
+        except Exception:
+            pass
+        os.close(fd)
+
+    def read(self, max_bytes: int = 4096) -> bytes:
+        if not self.is_open:
+            return b""
+        if not select.select([self.fd], [], [], 0.05)[0]:
+            return b""
+        try:
+            return os.read(self.fd, max_bytes)
+        except BlockingIOError:
+            return b""
+
+    def write_line(self, text: str) -> None:
+        if not self.is_open:
+            raise RuntimeError("Serial port is not connected.")
+        data = (text.rstrip("\r\n") + "\n").encode("ascii", errors="replace")
+        pos = 0
+        deadline = time.monotonic() + 3.0
+        while pos < len(data):
+            if time.monotonic() > deadline:
+                raise TimeoutError("Serial write timed out.")
+            if select.select([], [self.fd], [], 0.2)[1]:
                 try:
-                    _, value, _ = winreg.EnumValue(key, i)
-                    if value:
-                        result.add(str(value).upper())
-                    i += 1
-                except OSError:
-                    break
-    except OSError:
-        pass
+                    pos += os.write(self.fd, data[pos:])
+                except BlockingIOError:
+                    continue
+
+
+class SerialPort:
+    """Windows uses NativeSerial; Linux and macOS use pyserial when installed, otherwise PosixSerial."""
+
+    def __init__(self, port: str, baud: int):
+        self.port = port
+        self.baud = int(baud)
+        self._serial = None
+        self._write_lock = threading.Lock()
+
+    @property
+    def is_open(self) -> bool:
+        if self._serial is None:
+            return False
+        if hasattr(self._serial, 'is_open'):
+            return self._serial.is_open
+        return False
+
+    def open(self) -> None:
+        if self.is_open:
+            return
+
+        if os.name == "nt":
+            native = NativeSerial(self.port, self.baud)
+            native.open()
+            self._serial = native
+        elif _HAS_PYSERIAL and serial is not None:
+            self._serial = serial.Serial(
+                port=self.port,
+                baudrate=self.baud,
+                bytesize=serial.EIGHTBITS,
+                parity=serial.PARITY_NONE,
+                stopbits=serial.STOPBITS_ONE,
+                timeout=0.05,
+                write_timeout=1.0,
+                rtscts=False,
+                dsrdtr=False,
+                xonxoff=False,
+            )
+            self._serial.reset_input_buffer()
+            self._serial.reset_output_buffer()
+        else:
+            port = PosixSerial(self.port, self.baud)
+            port.open()
+            self._serial = port
+
+    def close(self) -> None:
+        if self._serial is not None:
+            try:
+                if hasattr(self._serial, 'close'):
+                    self._serial.close()
+            except Exception:
+                pass
+            self._serial = None
+
+    def write_line(self, text: str) -> None:
+        if not self.is_open:
+            raise RuntimeError("Machine is not connected to a serial port.")
+        data = (text.rstrip("\r\n") + "\n").encode("ascii", errors="replace")
+        with self._write_lock:
+            if hasattr(self._serial, 'write'):
+                written = self._serial.write(data)
+                if written != len(data):
+                    raise OSError(f"Write error on {self.port}: incomplete write")
+                self._serial.flush()
+            else:
+                self._serial.write_line(text)
+
+    def read(self, max_bytes: int = 4096) -> bytes:
+        if not self.is_open:
+            return b""
+        return self._serial.read(max_bytes)
+
+
+def _list_ports() -> list[str]:
+    result: set[str] = set()
+
+    if os.name == "nt" and winreg is not None:
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DEVICEMAP\SERIALCOMM") as key:
+                i = 0
+                while True:
+                    try:
+                        _, value, _ = winreg.EnumValue(key, i)
+                        if value:
+                            result.add(str(value).upper())
+                        i += 1
+                    except OSError:
+                        break
+        except OSError:
+            pass
+
+    if _HAS_PYSERIAL and serial is not None:
+        try:
+            for port in serial.tools.list_ports.comports():
+                result.add(port.device)
+        except Exception:
+            pass
+
+    if sys.platform == "darwin":
+        for pattern in ("/dev/cu.usb*", "/dev/cu.SLAB*", "/dev/cu.wchusbserial*"):
+            result.update(glob.glob(pattern))
+    elif os.name != "nt":
+        result.update(device for kind in ("ttyUSB", "ttyACM", "ttyAMA") for number in range(16)
+                      if os.path.exists(device := f"/dev/{kind}{number}"))
 
     def key(p: str):
         try:
@@ -362,11 +575,33 @@ def _safe_profile_filename(name: str) -> str:
     return text[:180] or "Machine"
 
 
+def _orca_config_roots() -> list[Path]:
+    home = Path.home()
+    if os.name == "nt":
+        appdata = os.environ.get("APPDATA", "").strip()
+        return [Path(appdata)] if appdata else []
+    if sys.platform == "darwin":
+        return [home / "Library" / "Application Support"]
+    roots = []
+    xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
+    if xdg:
+        roots.append(Path(xdg))
+    roots.append(home / ".config")
+    roots.append(home / ".var" / "app" / "io.github.softfever.OrcaSlicer" / "config")
+    return roots
+
+
 def _default_orca_machine_base() -> Path | None:
-    appdata = os.environ.get("APPDATA", "").strip()
-    if not appdata:
+    roots = _orca_config_roots()
+    if not roots:
         return None
-    return Path(appdata) / "OrcaSlicer" / "user" / "default" / "machine" / "base"
+    for root in roots:
+        if (root / "OrcaSlicer" / "user" / "default").is_dir():
+            return root / "OrcaSlicer" / "user" / "default" / "machine" / "base"
+    for root in roots:
+        if (root / "OrcaSlicer").is_dir():
+            return root / "OrcaSlicer" / "user" / "default" / "machine" / "base"
+    return roots[0] / "OrcaSlicer" / "user" / "default" / "machine" / "base"
 
 
 def _laser_library_key(name: str) -> str:
@@ -406,15 +641,15 @@ def _load_laser_libraries() -> dict:
         return {}
 
 
-def _save_laser_libraries(libraries: dict) -> str:
-    path = _laserca_libraries_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    cleaned = _clean_laser_libraries(libraries)
-    payload = {"laserModuleLibraries": cleaned}
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+def _write_json_file(path: Path, payload: dict) -> str:
+    if not path.parent.is_dir():
+        path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return str(path)
+
+
+def _save_laser_libraries(libraries: dict) -> str:
+    return _write_json_file(_laserca_libraries_path(), {"laserModuleLibraries": _clean_laser_libraries(libraries)})
 
 
 def _laserca_profile_path(profile: dict) -> Path:
@@ -450,17 +685,11 @@ def _load_laserca_profile(profile: dict) -> dict:
 
 
 def _save_laserca_profile(profile: dict, settings: dict) -> str:
-    path = _laserca_profile_path(profile)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {
+    return _write_json_file(_laserca_profile_path(profile), {
         "machine": str(profile.get("name") or ""),
         "orca_profile": str(profile.get("file") or ""),
         "laserca": settings,
-    }
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
-    return str(path)
+    })
 
 
 def _active_laser_module_settings(value: object) -> dict:
@@ -764,6 +993,7 @@ def _duet_timestamp() -> str:
 
 def _windows_fonts() -> list[str]:
     names: set[str] = set()
+
     if os.name == "nt":
         try:
             class LOGFONTW(ctypes.Structure):
@@ -784,35 +1014,40 @@ def _windows_fonts() -> list[str]:
                     ctypes.windll.user32.ReleaseDC(None, hdc)
         except Exception:
             pass
-    if os.name == "nt" and winreg is not None:
-        roots = [winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER]
-        key_path = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts"
-        for root in roots:
-            try:
-                with winreg.OpenKey(root, key_path) as key:
-                    i = 0
-                    while True:
-                        try:
-                            value_name, _value, _kind = winreg.EnumValue(key, i)
-                        except OSError:
-                            break
-                        i += 1
-                        name = re.sub(r"\s*\([^)]*(?:TrueType|OpenType|All res)\)\s*$", "", str(value_name), flags=re.I).strip()
-                        if name:
-                            for part in re.split(r"\s*&\s*", name):
-                                part = part.strip()
-                                if part:
-                                    names.add(part)
-            except OSError:
-                pass
-    names.update({"Arial", "Calibri", "Cambria", "Consolas", "Courier New", "Georgia", "Segoe UI", "Tahoma", "Times New Roman", "Trebuchet MS", "Verdana"})
+        if winreg is not None:
+            roots = [winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER]
+            key_path = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts"
+            for root in roots:
+                try:
+                    with winreg.OpenKey(root, key_path) as key:
+                        i = 0
+                        while True:
+                            try:
+                                value_name, _value, _kind = winreg.EnumValue(key, i)
+                            except OSError:
+                                break
+                            i += 1
+                            name = re.sub(r"\s*\([^)]*(?:TrueType|OpenType|All res)\)\s*$", "", str(value_name), flags=re.I).strip()
+                            if name:
+                                for part in re.split(r"\s*&\s*", name):
+                                    part = part.strip()
+                                    if part:
+                                        names.add(part)
+                except OSError:
+                    pass
+
+    else:
+        names.update(_font_family_name(Path(path).stem) for path in _font_files())
+
+    if os.name == "nt":
+        names.update({"Arial", "Calibri", "Cambria", "Consolas", "Courier New", "Georgia", "Segoe UI",
+                      "Tahoma", "Times New Roman", "Trebuchet MS", "Verdana"})
+    elif not names:
+        names.update({"DejaVu Sans", "Liberation Sans", "Noto Sans", "Arial", "Helvetica"})
     return sorted(names, key=str.casefold)
 
 
-
 def _windows_text_outline(text: str, font: str, height_mm: float) -> list[list[float]]:
-    if os.name != "nt":
-        raise RuntimeError("Text outlines require Windows fonts on this system.")
     text = str(text or "").replace("\r", "")
     if not text.strip():
         raise RuntimeError("Enter text first.")
@@ -820,42 +1055,6 @@ def _windows_text_outline(text: str, font: str, height_mm: float) -> list[list[f
         height_mm = max(1.0, min(1000.0, float(height_mm)))
     except (TypeError, ValueError):
         height_mm = 30.0
-
-    class FIXED(ctypes.Structure):
-        _fields_ = [("fract", wintypes.WORD), ("value", ctypes.c_short)]
-
-    class POINTFX(ctypes.Structure):
-        _fields_ = [("x", FIXED), ("y", FIXED)]
-
-    class MAT2(ctypes.Structure):
-        _fields_ = [("eM11", FIXED), ("eM12", FIXED), ("eM21", FIXED), ("eM22", FIXED)]
-
-    class GLYPHMETRICS(ctypes.Structure):
-        _fields_ = [
-            ("gmBlackBoxX", wintypes.UINT),
-            ("gmBlackBoxY", wintypes.UINT),
-            ("gmptGlyphOrigin", wintypes.POINT),
-            ("gmCellIncX", ctypes.c_short),
-            ("gmCellIncY", ctypes.c_short),
-        ]
-
-    class TTPOLYGONHEADER(ctypes.Structure):
-        _fields_ = [("cb", wintypes.DWORD), ("dwType", wintypes.DWORD), ("pfxStart", POINTFX)]
-
-    class SIZE(ctypes.Structure):
-        _fields_ = [("cx", wintypes.LONG), ("cy", wintypes.LONG)]
-
-    def fixed(value: int = 0) -> FIXED:
-        v = FIXED()
-        v.value = value
-        v.fract = 0
-        return v
-
-    def fnum(v: FIXED) -> float:
-        return float(v.value) + float(v.fract) / 65536.0
-
-    def point(v: POINTFX, ox: float, oy: float) -> tuple[float, float]:
-        return (ox + fnum(v.x), oy + fnum(v.y))
 
     def midpoint(a: tuple[float, float], b: tuple[float, float]) -> tuple[float, float]:
         return ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5)
@@ -880,138 +1079,287 @@ def _windows_text_outline(text: str, font: str, height_mm: float) -> list[list[f
             out.append((u**3*a[0] + 3*u*u*t*b[0] + 3*u*t*t*c[0] + t**3*d[0], u**3*a[1] + 3*u*u*t*b[1] + 3*u*t*t*c[1] + t**3*d[1]))
         return out
 
-    gdi = ctypes.windll.gdi32
-    gdi.CreateCompatibleDC.argtypes = [wintypes.HDC]
-    gdi.CreateCompatibleDC.restype = wintypes.HDC
-    gdi.CreateFontW.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.LPCWSTR]
-    gdi.CreateFontW.restype = wintypes.HFONT
-    gdi.SelectObject.argtypes = [wintypes.HDC, wintypes.HGDIOBJ]
-    gdi.SelectObject.restype = wintypes.HGDIOBJ
-    gdi.GetGlyphOutlineW.argtypes = [wintypes.HDC, wintypes.UINT, wintypes.UINT, ctypes.POINTER(GLYPHMETRICS), wintypes.DWORD, wintypes.LPVOID, ctypes.POINTER(MAT2)]
-    gdi.GetGlyphOutlineW.restype = wintypes.DWORD
-    gdi.GetTextExtentPoint32W.argtypes = [wintypes.HDC, wintypes.LPCWSTR, ctypes.c_int, ctypes.POINTER(SIZE)]
-    gdi.GetTextExtentPoint32W.restype = wintypes.BOOL
-    gdi.DeleteObject.argtypes = [wintypes.HGDIOBJ]
-    gdi.DeleteObject.restype = wintypes.BOOL
-    gdi.DeleteDC.argtypes = [wintypes.HDC]
-    gdi.DeleteDC.restype = wintypes.BOOL
-    hdc = gdi.CreateCompatibleDC(None)
-    if not hdc:
-        raise RuntimeError("Could not create a Windows font drawing context.")
-    hfont = None
-    old = None
-    try:
-        face = str(font or "Segoe UI")[:31]
-        hfont = gdi.CreateFontW(-1000, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 4, 0, face)
-        if not hfont:
-            raise RuntimeError(f"Could not open Windows font: {face}")
-        old = gdi.SelectObject(hdc, hfont)
-        mat = MAT2(fixed(1), fixed(0), fixed(0), fixed(1))
-        contours: list[list[tuple[float, float]]] = []
-        line_advance = 1200.0
-        for line_index, line in enumerate(text.split("\n")):
-            pen_x = 0.0
-            baseline_y = -line_index * line_advance
-            for ch in line:
-                if ch == "\t":
-                    ch = " "
-                    repeats = 4
-                else:
-                    repeats = 1
-                for _ in range(repeats):
-                    gm = GLYPHMETRICS()
-                    needed = gdi.GetGlyphOutlineW(hdc, ord(ch), 2, ctypes.byref(gm), 0, None, ctypes.byref(mat))
-                    if needed != 0xFFFFFFFF and needed > 0:
-                        buf = (ctypes.c_ubyte * int(needed))()
-                        got = gdi.GetGlyphOutlineW(hdc, ord(ch), 2, ctypes.byref(gm), int(needed), ctypes.byref(buf), ctypes.byref(mat))
-                        if got != 0xFFFFFFFF:
-                            raw = bytes(buf[:int(got)])
-                            pos = 0
-                            header_size = ctypes.sizeof(TTPOLYGONHEADER)
-                            point_size = ctypes.sizeof(POINTFX)
-                            while pos + header_size <= len(raw):
-                                header = TTPOLYGONHEADER.from_buffer_copy(raw, pos)
-                                end = pos + int(header.cb)
-                                if header.cb < header_size or end > len(raw):
-                                    break
-                                start = point(header.pfxStart, pen_x, baseline_y)
-                                contour = [start]
-                                current = start
-                                cur = pos + header_size
-                                while cur + 4 <= end:
-                                    kind = int.from_bytes(raw[cur:cur+2], "little")
-                                    count = int.from_bytes(raw[cur+2:cur+4], "little")
-                                    cur += 4
-                                    if count <= 0 or cur + count * point_size > end:
-                                        break
-                                    pts = []
-                                    for j in range(count):
-                                        pf = POINTFX.from_buffer_copy(raw, cur + j * point_size)
-                                        pts.append(point(pf, pen_x, baseline_y))
-                                    cur += count * point_size
-                                    if kind == 1:
-                                        contour.extend(pts)
-                                        current = pts[-1]
-                                    elif kind == 2 and len(pts) >= 2:
-                                        for j in range(len(pts) - 1):
-                                            control = pts[j]
-                                            finish = midpoint(pts[j], pts[j+1]) if j < len(pts) - 2 else pts[j+1]
-                                            contour.extend(quad(current, control, finish))
-                                            current = finish
-                                    elif kind == 3 and len(pts) >= 3:
-                                        j = 0
-                                        while j + 2 < len(pts):
-                                            finish = pts[j+2]
-                                            contour.extend(cubic(current, pts[j], pts[j+1], finish))
-                                            current = finish
-                                            j += 3
-                                if len(contour) >= 3:
-                                    if abs(contour[-1][0] - contour[0][0]) > 1e-6 or abs(contour[-1][1] - contour[0][1]) > 1e-6:
-                                        contour.append(contour[0])
-                                    contours.append(contour)
-                                pos = end
-                    extent = SIZE()
-                    if gdi.GetTextExtentPoint32W(hdc, ch, 1, ctypes.byref(extent)):
-                        pen_x += float(extent.cx)
-                    elif needed != 0xFFFFFFFF:
-                        pen_x += float(gm.gmCellIncX)
+    contours: list[list[tuple[float, float]]] = []
+
+    if os.name == "nt":
+        class FIXED(ctypes.Structure):
+            _fields_ = [("fract", wintypes.WORD), ("value", ctypes.c_short)]
+
+        class POINTFX(ctypes.Structure):
+            _fields_ = [("x", FIXED), ("y", FIXED)]
+
+        class MAT2(ctypes.Structure):
+            _fields_ = [("eM11", FIXED), ("eM12", FIXED), ("eM21", FIXED), ("eM22", FIXED)]
+
+        class GLYPHMETRICS(ctypes.Structure):
+            _fields_ = [
+                ("gmBlackBoxX", wintypes.UINT),
+                ("gmBlackBoxY", wintypes.UINT),
+                ("gmptGlyphOrigin", wintypes.POINT),
+                ("gmCellIncX", ctypes.c_short),
+                ("gmCellIncY", ctypes.c_short),
+            ]
+
+        class TTPOLYGONHEADER(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("dwType", wintypes.DWORD), ("pfxStart", POINTFX)]
+
+        class SIZE(ctypes.Structure):
+            _fields_ = [("cx", wintypes.LONG), ("cy", wintypes.LONG)]
+
+        def fixed(value: int = 0) -> FIXED:
+            v = FIXED()
+            v.value = value
+            v.fract = 0
+            return v
+
+        def fnum(v: FIXED) -> float:
+            return float(v.value) + float(v.fract) / 65536.0
+
+        def point(v: POINTFX, ox: float, oy: float) -> tuple[float, float]:
+            return (ox + fnum(v.x), oy + fnum(v.y))
+
+        gdi = ctypes.windll.gdi32
+        gdi.CreateCompatibleDC.argtypes = [wintypes.HDC]
+        gdi.CreateCompatibleDC.restype = wintypes.HDC
+        gdi.CreateFontW.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.LPCWSTR]
+        gdi.CreateFontW.restype = wintypes.HFONT
+        gdi.SelectObject.argtypes = [wintypes.HDC, wintypes.HGDIOBJ]
+        gdi.SelectObject.restype = wintypes.HGDIOBJ
+        gdi.GetGlyphOutlineW.argtypes = [wintypes.HDC, wintypes.UINT, wintypes.UINT, ctypes.POINTER(GLYPHMETRICS), wintypes.DWORD, wintypes.LPVOID, ctypes.POINTER(MAT2)]
+        gdi.GetGlyphOutlineW.restype = wintypes.DWORD
+        gdi.GetTextExtentPoint32W.argtypes = [wintypes.HDC, wintypes.LPCWSTR, ctypes.c_int, ctypes.POINTER(SIZE)]
+        gdi.GetTextExtentPoint32W.restype = wintypes.BOOL
+        gdi.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+        gdi.DeleteObject.restype = wintypes.BOOL
+        gdi.DeleteDC.argtypes = [wintypes.HDC]
+        gdi.DeleteDC.restype = wintypes.BOOL
+
+        hdc = gdi.CreateCompatibleDC(None)
+        if not hdc:
+            raise RuntimeError("Could not create a Windows font drawing context.")
+        hfont = None
+        old = None
+        try:
+            face = str(font or "Segoe UI")[:31]
+            hfont = gdi.CreateFontW(-1000, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 4, 0, face)
+            if not hfont:
+                raise RuntimeError(f"Could not open Windows font: {face}")
+            old = gdi.SelectObject(hdc, hfont)
+            mat = MAT2(fixed(1), fixed(0), fixed(0), fixed(1))
+            line_advance = 1200.0
+            for line_index, line in enumerate(text.split("\n")):
+                pen_x = 0.0
+                baseline_y = -line_index * line_advance
+                for ch in line:
+                    if ch == "\t":
+                        ch = " "
+                        repeats = 4
                     else:
-                        pen_x += 350.0
-        if not contours:
-            raise RuntimeError("The selected text produced no outline geometry.")
-        xs = [pt[0] for contour in contours for pt in contour]
-        ys = [pt[1] for contour in contours for pt in contour]
-        min_x, max_x = min(xs), max(xs)
-        min_y, max_y = min(ys), max(ys)
-        glyph_height = max_y - min_y
-        if glyph_height <= 1e-9:
-            raise RuntimeError("The selected text produced zero-height geometry.")
-        scale = height_mm / glyph_height
-        segments: list[list[float]] = []
-        for contour in contours:
-            for a, b in zip(contour, contour[1:]):
-                if abs(a[0]-b[0]) + abs(a[1]-b[1]) <= 1e-7:
-                    continue
-                segments.append([
-                    round((a[0] - min_x) * scale, 6),
-                    round((a[1] - min_y) * scale, 6),
-                    round((b[0] - min_x) * scale, 6),
-                    round((b[1] - min_y) * scale, 6),
-                ])
-        if not segments:
-            raise RuntimeError("The selected text produced no laser paths.")
-        return segments
-    finally:
-        if old:
-            gdi.SelectObject(hdc, old)
-        if hfont:
-            gdi.DeleteObject(hfont)
-        gdi.DeleteDC(hdc)
+                        repeats = 1
+                    for _ in range(repeats):
+                        gm = GLYPHMETRICS()
+                        needed = gdi.GetGlyphOutlineW(hdc, ord(ch), 2, ctypes.byref(gm), 0, None, ctypes.byref(mat))
+                        if needed != 0xFFFFFFFF and needed > 0:
+                            buf = (ctypes.c_ubyte * int(needed))()
+                            got = gdi.GetGlyphOutlineW(hdc, ord(ch), 2, ctypes.byref(gm), int(needed), ctypes.byref(buf), ctypes.byref(mat))
+                            if got != 0xFFFFFFFF:
+                                raw = bytes(buf[:int(got)])
+                                pos = 0
+                                header_size = ctypes.sizeof(TTPOLYGONHEADER)
+                                point_size = ctypes.sizeof(POINTFX)
+                                while pos + header_size <= len(raw):
+                                    header = TTPOLYGONHEADER.from_buffer_copy(raw, pos)
+                                    end = pos + int(header.cb)
+                                    if header.cb < header_size or end > len(raw):
+                                        break
+                                    start = point(header.pfxStart, pen_x, baseline_y)
+                                    contour = [start]
+                                    current = start
+                                    cur = pos + header_size
+                                    while cur + 4 <= end:
+                                        kind = int.from_bytes(raw[cur:cur+2], "little")
+                                        count = int.from_bytes(raw[cur+2:cur+4], "little")
+                                        cur += 4
+                                        if count <= 0 or cur + count * point_size > end:
+                                            break
+                                        pts = []
+                                        for j in range(count):
+                                            pf = POINTFX.from_buffer_copy(raw, cur + j * point_size)
+                                            pts.append(point(pf, pen_x, baseline_y))
+                                        cur += count * point_size
+                                        if kind == 1:
+                                            contour.extend(pts)
+                                            current = pts[-1]
+                                        elif kind == 2 and len(pts) >= 2:
+                                            for j in range(len(pts) - 1):
+                                                control = pts[j]
+                                                finish = midpoint(pts[j], pts[j+1]) if j < len(pts) - 2 else pts[j+1]
+                                                contour.extend(quad(current, control, finish))
+                                                current = finish
+                                        elif kind == 3 and len(pts) >= 3:
+                                            j = 0
+                                            while j + 2 < len(pts):
+                                                finish = pts[j+2]
+                                                contour.extend(cubic(current, pts[j], pts[j+1], finish))
+                                                current = finish
+                                                j += 3
+                                    if len(contour) >= 3:
+                                        if abs(contour[-1][0] - contour[0][0]) > 1e-6 or abs(contour[-1][1] - contour[0][1]) > 1e-6:
+                                            contour.append(contour[0])
+                                        contours.append(contour)
+                                    pos = end
+                        extent = SIZE()
+                        if gdi.GetTextExtentPoint32W(hdc, ch, 1, ctypes.byref(extent)):
+                            pen_x += float(extent.cx)
+                        elif needed != 0xFFFFFFFF:
+                            pen_x += float(gm.gmCellIncX)
+                        else:
+                            pen_x += 350.0
+        finally:
+            if old:
+                gdi.SelectObject(hdc, old)
+            if hfont:
+                gdi.DeleteObject(hfont)
+            gdi.DeleteDC(hdc)
+
+    else:
+        if BasePen is None:
+            raise RuntimeError("Text outlines on Linux/macOS need the fonttools package (pip install fonttools).")
+
+        ft =_open_font(*_find_font_path(font))
+        glyph_set = ft.getGlyphSet()
+        cmap = ft.getBestCmap() or {}
+        font_scale = 1000.0 / float(ft["head"].unitsPerEm)
+        advance_map = ft["hmtx"].metrics
+        line_step = 1200.0
+
+        class FlatPen(BasePen):
+            def __init__(self, glyphs, xoffset, yoffset):
+                super().__init__(glyphs)
+                self.xoffset, self.yoffset = xoffset, yoffset
+                self.path = []
+
+            def point(self, v):
+                return (v[0] * font_scale + self.xoffset, v[1] * font_scale + self.yoffset)
+
+            def _moveTo(self, p):
+                self._finish()
+                self.path = [self.point(p)]
+
+            def _lineTo(self, p):
+                self.path.append(self.point(p))
+
+            def _qCurveToOne(self, p1, p2):
+                if self.path:
+                    self.path.extend(quad(self.path[-1], self.point(p1), self.point(p2)))
+
+            def _curveToOne(self, p1, p2, p3):
+                if self.path:
+                    self.path.extend(cubic(self.path[-1], self.point(p1), self.point(p2), self.point(p3)))
+
+            def _closePath(self):
+                self._finish(True)
+
+            def _endPath(self):
+                self._finish(False)
+
+            def _finish(self, close=True):
+                if len(self.path) >= 2:
+                    if close and self.path[-1] != self.path[0]:
+                        self.path.append(self.path[0])
+                    contours.append(self.path)
+                self.path = []
+
+        for line_no, line in enumerate(text.split("\n")):
+            x = 0.0
+            y = -line_no * line_step
+            for ch in line.replace("\t", "    "):
+                glyph_name = cmap.get(ord(ch), ".notdef")
+                if glyph_name not in glyph_set:
+                    glyph_name = ".notdef"
+                pen = FlatPen(glyph_set, x, y)
+                glyph_set[glyph_name].draw(pen)
+                pen._finish()
+                x += advance_map.get(glyph_name, (500, 0))[0] * font_scale
+
+    if not contours:
+        raise RuntimeError("The selected text produced no outline geometry.")
+
+    xs = [pt[0] for contour in contours for pt in contour]
+    ys = [pt[1] for contour in contours for pt in contour]
+    min_x, max_x = min(xs), max(xs)
+    min_y, max_y = min(ys), max(ys)
+    glyph_height = max_y - min_y
+    if glyph_height <= 1e-9:
+        raise RuntimeError("The selected text produced zero-height geometry.")
+    scale = height_mm / glyph_height
+
+    segments: list[list[float]] = []
+    for contour in contours:
+        for a, b in zip(contour, contour[1:]):
+            if abs(a[0]-b[0]) + abs(a[1]-b[1]) <= 1e-7:
+                continue
+            segments.append([
+                round((a[0] - min_x) * scale, 6),
+                round((a[1] - min_y) * scale, 6),
+                round((b[0] - min_x) * scale, 6),
+                round((b[1] - min_y) * scale, 6),
+            ])
+    if not segments:
+        raise RuntimeError("The selected text produced no laser paths.")
+    return segments
+
+
+FONT_EXTENSIONS = (".ttf", ".otf", ".ttc")
+FONT_STYLE_WORDS = re.compile(r"[-_ ]?(regular|bold|italic|oblique|light|medium|thin|black|book|roman|condensed|semibold|extrabold|extralight|demi|heavy)+.*$", re.I)
+
+
+def _font_directories() -> list[Path]:
+    home = Path.home()
+    folders = [Path("/usr/share/fonts"), Path("/usr/local/share/fonts"), home / ".fonts",
+               home / ".local" / "share" / "fonts", Path("/Library/Fonts"),
+               Path("/System/Library/Fonts"), home / "Library" / "Fonts"]
+    return [folder for folder in folders if folder.is_dir()]
+
+
+@functools.lru_cache(maxsize=1)
+def _font_files() -> tuple[str, ...]:
+    return tuple(sorted(os.path.join(root, name) for folder in _font_directories()
+                        for root, _dirs, files in os.walk(folder) for name in files
+                        if name.lower().endswith(FONT_EXTENSIONS)))
+
+
+def _font_family_name(stem: str) -> str:
+    family = FONT_STYLE_WORDS.sub("", stem) or stem
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", family).strip()
+
+
+@functools.lru_cache(maxsize=32)
+def _find_font_path(font_name: str) -> tuple[str, int]:
+    """Return the font file and collection index that best match a font family name."""
+    key = re.sub(r"\s+", "", font_name or "").lower()
+    files = _font_files()
+    matches = [path for path in files if key and key in re.sub(r"\s+", "", Path(path).stem).lower()]
+    if matches:
+        return min(matches, key=lambda path: len(Path(path).stem)), 0
+    for fallback in ("DejaVuSans.ttf", "LiberationSans-Regular.ttf", "NotoSans-Regular.ttf", "Arial.ttf", "Helvetica.ttc"):
+        for path in files:
+            if Path(path).name == fallback:
+                return path, 0
+    if files:
+        return files[0], 0
+    raise RuntimeError("No installed TrueType/OpenType font file was found.")
+
+
+@functools.lru_cache(maxsize=8)
+def _open_font(path: str, index: int):
+    return TTFont(path, fontNumber=index, lazy=True)
+
 
 def _http_bytes(method: str, url: str, data: bytes | None = None,
                 content_type: str | None = None, timeout: float = 12.0,
                 extra_headers: dict[str, str] | None = None) -> tuple[int, bytes]:
-    headers = {"User-Agent": "Laserca/1.0.0"}
+    headers = {"User-Agent": "Laserca/1.1.0"}
     if content_type:
         headers["Content-Type"] = content_type
     if extra_headers:
@@ -1297,7 +1645,7 @@ def _remote_send(host_type: str, host: str, api_key: str, code: str, job_control
 class LaserPage(orca.pages.PagesPluginCapabilityBase):
     def __init__(self):
         super().__init__()
-        self._serial: NativeSerial | None = None
+        self._serial: SerialPort | None = None
         self._serial_stop = threading.Event()
         self._reader_thread: threading.Thread | None = None
         self._rx_fragment = ""
@@ -1307,12 +1655,17 @@ class LaserPage(orca.pages.PagesPluginCapabilityBase):
         self._stream_running = False
         self._last_project = ""
         self._last_gcode = ""
+        self._dialog_lock = threading.Lock()
 
     def get_name(self):
         return "Laser"
 
     def get_icon(self):
-        return str(Path(__file__).resolve().parent / "icons" / "laser.svg")
+        icons = Path(__file__).resolve().parent / "icons"
+        png = icons / "laser.png"
+        if sys.platform != "win32" and png.is_file():
+            return str(png)
+        return str(icons / "laser.svg")
 
     def get_ui(self):
         lang = _current_lang()
@@ -1387,6 +1740,81 @@ class LaserPage(orca.pages.PagesPluginCapabilityBase):
         msg = str(exc) if isinstance(exc, str) else f"{type(exc).__name__}: {exc}"
         self._post("error", message=msg)
 
+    def _file_dialog(self, work) -> None:
+        """Run a file dialog. Helper-program dialogs on Linux/macOS run off the host UI thread."""
+        if os.name == "nt":
+            work()
+            return
+        if not self._dialog_lock.acquire(blocking=False):
+            return
+
+        def runner():
+            try:
+                work()
+            except Exception as exc:
+                self._error(exc)
+            finally:
+                self._dialog_lock.release()
+
+        threading.Thread(target=runner, name="LasercaFileDialog", daemon=True).start()
+
+    def _deliver_file(self, kind: str, file: Path) -> None:
+        text = _read_text(str(file))
+        if kind == "project":
+            self._last_project = str(file)
+        elif kind == "gcode":
+            self._last_gcode = str(file)
+        self._post({"dxf": "file_dxf", "project": "file_project", "gcode": "file_gcode"}[kind],
+                   name=file.name, path=str(file), text=text)
+
+    def _open_with_dialog(self, kind: str) -> None:
+        title, parts, extension = {
+            "dxf": (_tr("Import DXF"), [("DXF (*.dxf)", "*.dxf"), (_tr("All files"), "*.*")], "dxf"),
+            "project": (_tr("Open laser project"),
+                        [(_tr("Laserca project (*.laserca.json;*.lcrrf.json)"), "*.laserca.json;*.lcrrf.json"),
+                         ("JSON (*.json)", "*.json"), (_tr("All files"), "*.*")], "json"),
+            "gcode": (_tr("Load G-code"),
+                      [("G-code", "*.gcode;*.g;*.nc;*.tap;*.cnc"), (_tr("All files"), "*.*")], "gcode"),
+        }[kind]
+        try:
+            path = _open_file(title, parts, extension)
+        except NativeDialogUnavailable:
+            self._post("open_path_needed", kind=kind, message="")
+            return
+        except (RuntimeError, OSError) as exc:
+            self._post("open_path_needed", kind=kind, message=str(exc))
+            return
+        if path:
+            self._deliver_file(kind, Path(path))
+
+    def _save_with_dialog(self, kind: str, text: str, suggested: str) -> None:
+        title, parts, extension = {
+            "project": (_tr("Save laser project"),
+                        [(_tr("Laserca project (*.laserca.json)"), "*.laserca.json"), ("JSON (*.json)", "*.json")], "json"),
+            "gcode": (_tr("Save G-code"), [("G-code (*.gcode)", "*.gcode"), (_tr("All files"), "*.*")], "gcode"),
+        }[kind]
+        fallback = str(_user_dialog_dir() / Path(suggested).name)
+        try:
+            path = _save_file(title, parts, extension, suggested)
+        except NativeDialogUnavailable:
+            self._post("save_path_needed", kind=kind, message="", suggested=fallback)
+            return
+        except (RuntimeError, OSError) as exc:
+            self._post("save_path_needed", kind=kind, message=str(exc), suggested=fallback)
+            return
+        if not path:
+            return
+        if kind == "project" and not path.lower().endswith(".json"):
+            path += ".laserca.json"
+        elif kind == "gcode" and "." not in Path(path).name:
+            path += ".gcode"
+        _write_text(path, text)
+        if kind == "project":
+            self._last_project = path
+        else:
+            self._last_gcode = path
+        self._post("file_saved", kind=kind, path=path, name=Path(path).name)
+
     def _disconnect(self, notify: bool = True) -> None:
         self._stream_cancel.set()
         self._stream_pause.clear()
@@ -1429,8 +1857,14 @@ class LaserPage(orca.pages.PagesPluginCapabilityBase):
 
     def _connect(self, port: str, baud: int) -> None:
         self._disconnect(notify=False)
-        ser = NativeSerial(port, baud)
-        ser.open()
+        ser = SerialPort(port, baud)
+        try:
+            ser.open()
+        except OSError as exc:
+            if os.name != "nt" and exc.errno == errno.EACCES:
+                raise RuntimeError(f"No permission to open {port}. On Linux add your user to the 'dialout' "
+                                   "group (or 'uucp' on Arch) and sign in again.") from exc
+            raise
         self._serial = ser
         self._post("serial_status", connected=True, message=f"Connected: {port} @ {baud}")
         self._start_reader()
@@ -1446,7 +1880,7 @@ class LaserPage(orca.pages.PagesPluginCapabilityBase):
     def _send_line(self, line: str, echo: bool = True) -> None:
         ser = self._serial
         if ser is None or not ser.is_open:
-            raise RuntimeError("Machine is not connected to a COM port.")
+            raise RuntimeError("Machine is not connected to a serial port.")
         line = line.strip()
         if not line:
             return
@@ -1458,7 +1892,7 @@ class LaserPage(orca.pages.PagesPluginCapabilityBase):
         if self._stream_running:
             raise RuntimeError("A job is already running.")
         if self._serial is None or not self._serial.is_open:
-            raise RuntimeError("Connect the machine to a COM port first.")
+            raise RuntimeError("Connect the machine to a serial port first.")
         commands = []
         for line_no, raw in enumerate(gcode.splitlines(), 1):
             cmd = _clean_gcode_line(raw)
@@ -1634,9 +2068,9 @@ class LaserPage(orca.pages.PagesPluginCapabilityBase):
                 self._post("init", settings=settings, printers=printers, currentPrinterName=current_printer,
                            activePrinterName=active_name, machineSettings=machine_settings,
                            laserModuleLibraries=laser_libraries,
-                           printerError=printer_error, ports=_list_ports(),
+                           printerError=printer_error, ports=_list_ports(), nativePicker=_native_picker_available(),
                            connected=bool(self._serial and self._serial.is_open),
-                           port=(self._serial.port if self._serial else ""), fonts=_windows_fonts())
+                           port=(self._serial.port if self._serial else ""), fonts=_windows_fonts() if os.name == "nt" else [])
                 return
 
             if command == "printers":
@@ -1728,48 +2162,43 @@ class LaserPage(orca.pages.PagesPluginCapabilityBase):
                 self._post("ports", ports=_list_ports())
                 return
 
-            if command == "open_dxf":
-                path = _open_file(_tr("Import DXF"), [("DXF (*.dxf)", "*.dxf"), (_tr("All files"), "*.*")], "dxf")
-                if path:
-                    self._post("file_dxf", name=Path(path).name, path=path, text=_read_text(path))
+            if command == "fonts":
+                self._post("fonts", fonts=_windows_fonts())
                 return
 
-            if command == "open_project":
-                path = _open_file(_tr("Open laser project"), [(_tr("Laserca project (*.laserca.json;*.lcrrf.json)"), "*.laserca.json;*.lcrrf.json"), ("JSON (*.json)", "*.json"), (_tr("All files"), "*.*")], "json")
-                if path:
-                    self._last_project = path
-                    self._post("file_project", name=Path(path).name, path=path, text=_read_text(path))
+            if command in ("open_dxf_path", "open_project_path", "open_gcode_path"):
+                path = str(msg.get("path", "")).strip()
+                if not path:
+                    raise ValueError("Select a file path.")
+                self._deliver_file(command.removeprefix("open_").removesuffix("_path"), _resolve_user_path(path))
                 return
 
-            if command == "save_project":
+            if command in ("save_project_to_path", "save_gcode_to_path"):
+                kind = "project" if command == "save_project_to_path" else "gcode"
+                path = str(msg.get("path", "")).strip()
+                if not path:
+                    raise ValueError("Select a save path.")
+                file = _resolve_user_path(path)
+                if not file.suffix:
+                    file = file.with_suffix(".laserca.json" if kind == "project" else ".gcode")
+                _write_text(str(file), str(msg.get("text", "")))
+                if kind == "project":
+                    self._last_project = str(file)
+                else:
+                    self._last_gcode = str(file)
+                self._post("file_saved", kind=kind, path=str(file), name=file.name)
+                return
+
+            if command in ("open_dxf", "open_project", "open_gcode"):
+                kind = command.removeprefix("open_")
+                self._file_dialog(lambda: self._open_with_dialog(kind))
+                return
+
+            if command in ("save_project", "save_gcode"):
+                kind = command.removeprefix("save_")
                 text = str(msg.get("text", ""))
-                suggested = str(msg.get("suggested", "laser_project.laserca.json"))
-                path = _save_file(_tr("Save laser project"), [(_tr("Laserca project (*.laserca.json)"), "*.laserca.json"), ("JSON (*.json)", "*.json")], "json", suggested)
-                if path:
-                    if not path.lower().endswith(".json"):
-                        path += ".laserca.json"
-                    _write_text(path, text)
-                    self._last_project = path
-                    self._post("file_saved", kind="project", path=path, name=Path(path).name)
-                return
-
-            if command == "open_gcode":
-                path = _open_file(_tr("Load G-code"), [("G-code", "*.gcode;*.g;*.nc;*.tap;*.cnc"), (_tr("All files"), "*.*")], "gcode")
-                if path:
-                    self._last_gcode = path
-                    self._post("file_gcode", name=Path(path).name, path=path, text=_read_text(path))
-                return
-
-            if command == "save_gcode":
-                text = str(msg.get("text", ""))
-                suggested = str(msg.get("suggested", "laser_job.gcode"))
-                path = _save_file(_tr("Save G-code"), [("G-code (*.gcode)", "*.gcode"), (_tr("All files"), "*.*")], "gcode", suggested)
-                if path:
-                    if "." not in Path(path).name:
-                        path += ".gcode"
-                    _write_text(path, text)
-                    self._last_gcode = path
-                    self._post("file_saved", kind="gcode", path=path, name=Path(path).name)
+                suggested = str(msg.get("suggested", "laser_project.laserca.json" if kind == "project" else "laser_job.gcode"))
+                self._file_dialog(lambda: self._save_with_dialog(kind, text, suggested))
                 return
 
             if command == "remote_test":
@@ -1817,7 +2246,7 @@ class LaserPage(orca.pages.PagesPluginCapabilityBase):
                 port = str(msg.get("port", "")).strip()
                 baud = int(msg.get("baud", 115200))
                 if not port:
-                    raise RuntimeError("Select a COM port.")
+                    raise RuntimeError("Select a serial port.")
                 self._connect(port, baud)
                 return
 
@@ -1888,7 +2317,38 @@ class LaserPage(orca.pages.PagesPluginCapabilityBase):
             pass
 
 
+def _permission_request() -> dict:
+    """Everything this plugin needs from the host, so it can be approved once when the plugin loads."""
+    home = Path.home()
+
+    def tree(path) -> str:
+        return str(path) + os.sep + "*"
+
+    shared = [tree(home)]
+    if os.name != "nt":
+        shared += [tree(Path(mount)) for mount in ("/media", "/mnt", "/run/media", "/Volumes") if Path(mount).is_dir()]
+    read, readwrite = list(shared), list(shared)
+    if os.name != "nt":
+        read += [tree(folder) for folder in _font_directories()]
+        readwrite += [device for kind in ("ttyUSB", "ttyACM", "ttyAMA") for number in range(16)
+                      if os.path.exists(device := f"/dev/{kind}{number}")]
+    return {"fs_read": read, "fs_readwrite": readwrite, "threading": True}
+
+
+def _request_permissions() -> None:
+    request = getattr(orca, "request_permissions", None)
+    if request is None:
+        return
+    wanted = _permission_request()
+    signature = (request.__doc__ or "").split("\n", 1)[0]
+    accepted = set(re.findall(r"(\w+)\s*:", signature)) or set(wanted)
+    kwargs = {name: value for name, value in wanted.items() if name in accepted}
+    if kwargs:
+        request(**kwargs)
+
+
 @orca.plugin
 class LasercaPlugin(orca.base):
     def register_capabilities(self):
+        _request_permissions()
         orca.register_capability(LaserPage)

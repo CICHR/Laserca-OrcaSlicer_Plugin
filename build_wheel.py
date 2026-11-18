@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src" / "laserca"
-VERSION = (ROOT / "VERSION.txt").read_text(encoding="utf-8").strip() or "1.0.0"
+VERSION = (ROOT / "VERSION.txt").read_text(encoding="utf-8").strip() or "1.1.0"
 DIST = ROOT / "dist"
 BUILD = ROOT / "build"
 
@@ -34,6 +34,7 @@ plugin = plugin.replace("I18N = {}", "I18N = " + repr(i18n), 1)
 
 (pkg / "__init__.py").write_bytes(plugin.replace("\r\n", "\n").replace("\r", "\n").encode("utf-8"))
 shutil.copy2(SRC / "icons" / "laser.svg", pkg / "icons" / "laser.svg")
+shutil.copy2(SRC / "icons" / "laser.png", pkg / "icons" / "laser.png")
 
 dinfo = BUILD / f"laserca-{VERSION}.dist-info"
 dinfo.mkdir()
@@ -48,8 +49,14 @@ metadata = (
     "License-File: LICENSE.txt\n"
     "Requires-Python: >=3.12\n"
     "Import-Name: laserca\n"
+    "Requires-Dist: pyserial; extra == 'serial'\n"
+    "Requires-Dist: fonttools>=4.0; sys_platform != 'win32'\n"
+    "Provides-Extra: serial\n"
     "\n"
     "Laserca adds an embedded multi-machine laser workspace to OrcaSlicer.\n"
+    "Optional dependencies:\n"
+    "  [serial] - pyserial for cross-platform serial communication (Linux/macOS)\n"
+    "  fonttools is required on Linux/macOS for accurate text outlines.\n"
 )
 (dinfo / "METADATA").write_bytes(metadata.encode("utf-8"))
 (dinfo / "WHEEL").write_bytes((

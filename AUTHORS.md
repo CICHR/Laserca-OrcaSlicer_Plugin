@@ -2,4 +2,4 @@
 
 # Author
 
-**CICHR** — creator and author of Laserca.
+**CICHR**

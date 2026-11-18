@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/laser.svg" width="88" alt="Laserca laser icon">
+  <img src="docs/images/laserca-logo.png" width="240" alt="Laserca logo">
 </p>
 
 <h1 align="center">Laserca</h1>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <strong>Version 1.0.0</strong> · Windows · Author: <strong>CICHR</strong> · AGPL-3.0-only
+  <strong>Version 1.1.0</strong> · Windows · Linux · macOS · Author: <strong>CICHR</strong> · AGPL-3.0-only
 </p>
 
 <p align="center">
@@ -59,9 +59,14 @@ The complete workflow can be done in one place:
 - Uses OrcaSlicer bed size and printable-area/origin data.
 - Multiple laser modules for one printer.
 - Independent X/Y laser offset from the normal nozzle.
-- DXF import.
+- DXF import (lines, polylines, arcs, circles and SPLINE curves).
 - Built-in line, rectangle and ellipse tools.
-- Windows-font **Text Maker** that converts text to vector outlines.
+- Editable **splines**: through points with handles, or control points with weights and degree.
+- DXF `SPLINE` import (degree, knots, control points, weights); imported splines stay editable.
+- **Linux and macOS support** in addition to Windows: file dialogs, settings folders, serial ports and system fonts.
+- **One permission dialog** when the plugin loads, instead of repeated prompts.
+- Interface in the style of OrcaSlicer that follows the light or dark theme of OrcaSlicer.
+- **Text Maker** that converts installed system fonts to vector outlines.
 - Speed/Power **Test Pattern** generator.
 - Direct object dragging, resizing and rotation handles.
 - Color-based Cuts / Layers workflow.
@@ -103,7 +108,7 @@ By using this software, you acknowledge and agree that you are solely responsibl
 Download the wheel from `dist` or from the release assets:
 
 ```text
-Laserca-1.0.0-py3-none-any.whl
+Laserca-1.1.0-py3-none-any.whl
 ```
 
 In OrcaSlicer open:
@@ -270,9 +275,35 @@ Laserca includes:
 
 - Line,
 - Rectangle,
-- Ellipse.
+- Ellipse,
+- Spline through points (points on the curve, optional handles),
+- Control-point spline (weights and degree).
 
 New geometry is assigned to the currently active layer.
+
+### Splines
+
+Two tools draw editable splines:
+
+| Tool | Points | Use it for |
+| --- | --- | --- |
+| **Spline through points** | The points lie on the curve. Dragging while clicking pulls out a handle. | Smooth curves that must pass through exact positions. |
+| **Control-point spline** | Control vertices that shape the curve from outside. Each has a **weight** and the curve has a **degree** (1 to 5). | Curves where a heavier weight pulls the curve towards a point. |
+
+Drawing:
+
+- **Click** adds a point. In the through-points tool, **drag while clicking** pulls out the handle of that point.
+- **Enter** or **double-click** finishes the spline. Click the first point to close it.
+- **Backspace** removes the last point, **Esc** cancels the spline.
+
+Editing: select a spline, then
+
+- drag its points, and the two handles of the selected point (through-points splines),
+- change **Weight**, **Degree** and **Closed** in the bar above the editor,
+- **double-click** the curve to insert a point, press **Delete** to remove the selected point,
+- press **Auto handle** to return a handle to its automatic tangent.
+
+Moving, rotating, scaling, mirroring, duplicating, saving and reopening a project keep a spline editable. DXF splines are imported as editable splines too; a spline that has only fit points is approximated and a warning is shown. G-code is generated from the flattened curve (0.05 mm chord deviation), so any controller that understands `G1` can run it. More detail: `docs/INSTALL.md`, *Splines*.
 
 ### DXF import
 
@@ -284,7 +315,7 @@ Use **Import DXF** to bring vector geometry into the editor. DXF colors/layers a
 
 The Text Maker converts text into vector outline geometry.
 
-It reads installed Windows fonts and lets you choose:
+It reads the fonts installed on your system and lets you choose:
 
 - text,
 - font family,
@@ -312,7 +343,7 @@ Available parameters include:
 - label text height,
 - label speed,
 - label power,
-- Windows font for labels.
+- font for labels.
 
 Columns vary power and rows vary speed. Each cell is created as real Laserca geometry with its own process layer, so it can be edited before G-code generation.
 
@@ -613,7 +644,7 @@ A typical jog sequence uses relative mode for the move and then restores absolut
 
 ### UART / USB
 
-Select the COM port and baud rate. Laserca can stream the current valid G-code directly to the machine.
+Select the serial port (COM port on Windows, `/dev/tty*` or `/dev/cu.*` on Linux and macOS) and baud rate. Laserca can stream the current valid G-code directly to the machine.
 
 ### LAN / Internet
 
@@ -645,12 +676,17 @@ Direct image/MJPEG stream addresses work best. A full camera-control web page ma
 
 ## Settings storage and OrcaSlicer file permission
 
+OrcaSlicer shows a single permission dialog when Laserca loads (your user folder, mounted drives, serial devices, fonts and threads). Laserca writes its files in place and never renames or deletes files.
+
 Laserca does not add its private keys to normal OrcaSlicer printer preset JSON files.
 
 It stores separate Laserca configuration files under the OrcaSlicer user machine tree, normally beneath a path similar to:
 
 ```text
-%APPDATA%\OrcaSlicer\user\default\machine\base\Laserca\
+Windows: %APPDATA%\OrcaSlicer\user\default\machine\base\Laserca\
+macOS:   ~/Library/Application Support/OrcaSlicer/user/default/machine/base/Laserca/
+Linux:   ~/.config/OrcaSlicer/user/default/machine/base/Laserca/
+Flatpak: ~/.var/app/io.github.softfever.OrcaSlicer/config/OrcaSlicer/user/default/machine/base/Laserca/
 ```
 
 Per-printer configuration stores the printer's assigned laser modules and machine-dependent module settings.
@@ -688,34 +724,55 @@ Machine-dependent module settings remain stored with the printer + laser module 
 
 ## Building from source
 
-The repository uses one Windows build launcher:
+The wheel is built by `build_wheel.py`. It needs only **Python 3.12 or newer**; it uses no third-party packages, so no virtual environment and no `pip install` are required. The result is a platform-independent wheel (`py3-none-any`): a wheel built on one system installs on all three.
+
+Check your Python version first (it must print 3.12 or higher):
+
+| System | Check | If Python is missing |
+| --- | --- | --- |
+| Windows | `py -3 --version` | Install Python from python.org and keep the *py launcher* option enabled. |
+| Linux | `python3 --version` | Install it with your package manager, for example `sudo apt install python3` (Debian/Ubuntu), `sudo dnf install python3` (Fedora) or `sudo pacman -S python` (Arch). Older distributions may ship a version below 3.12. |
+| macOS | `python3 --version` | `brew install python@3.12` (Homebrew) or the installer from python.org. |
+
+#### Windows
+
+Double-click `BUILD_LASERCA.bat`. It builds the wheel and opens the `dist` folder. Or, in PowerShell or Command Prompt, from the project folder:
 
 ```text
-BUILD_LASERCA.bat
+py -3 build_wheel.py
 ```
 
-Requirements:
+#### Linux
 
-- Windows,
-- Python 3 with the `py` launcher available.
+In a terminal, from the project folder:
 
-Double-click:
-
-```bat
-BUILD_LASERCA.bat
+```bash
+python3 build_wheel.py
 ```
 
-or run:
+#### macOS
 
-```bat
-py build_wheel.py
+In Terminal, from the project folder:
+
+```bash
+python3 build_wheel.py
 ```
 
-The output is written to:
+#### Result
 
-```text
-dist\Laserca-<version>-py3-none-any.whl
+The wheel is written to `dist/Laserca-<version>-py3-none-any.whl` and its path is printed. Install it in OrcaSlicer with **File → Plugins → Install local plugin** and restart OrcaSlicer completely. The *Troubleshooting* section below covers a wheel that OrcaSlicer rejects.
+
+#### Optional: run the checks
+
+From the project folder, with the same Python:
+
+```bash
+python3 -m unittest tests.verify_platforms tests.verify_spline
 ```
+
+(On Windows use `py -3` instead of `python3`.) The tests need no extra packages; a few are skipped depending on the system and on optional packages such as `ezdxf`. `tests/verify_browser.py` additionally needs Playwright.
+
+On Linux and macOS the installed plugin needs the `fonttools` package for Text Maker (declared in the wheel metadata); see *Text Maker reports a missing package* under *Troubleshooting* if it is missing.
 
 ### Changing the version
 
@@ -728,10 +785,10 @@ VERSION.txt
 For example:
 
 ```text
-1.0.1
+1.1.1
 ```
 
-Then run `BUILD_LASERCA.bat` again. The wheel metadata and output filename use the value from `VERSION.txt`.
+Then build again. The wheel metadata and output filename use the value from `VERSION.txt`.
 
 `py3-none-any` is the standard Python wheel compatibility tag: Python 3, no compiled Python ABI dependency, platform-independent wheel content.
 
@@ -753,14 +810,22 @@ src/
     i18n.json
     icons/
       laser.svg
+      laser.png
 
 docs/
   INSTALL.md
   GCODE_FLAVORS.md
   images/
 
+tests/
+  verify_platforms.py
+  verify_spline.py
+  verify_browser.py
+  spline_parser_runner.js
+  spline_editor_runner.js
+
 dist/
-  Laserca-1.0.0-py3-none-any.whl
+  Laserca-1.1.0-py3-none-any.whl
 ```
 
 `build/` is temporary output created by the wheel builder and is ignored by Git.
@@ -769,15 +834,31 @@ dist/
 
 ## Troubleshooting
 
+### OrcaSlicer asks for permissions several times
+
+Laserca asks once, when it loads. If OrcaSlicer asks again for something Laserca does, check **Plugins → Laserca → Permissions**; items such as a new network address, a serial device plugged in later or a file outside your user folder are approved when first used. See `docs/INSTALL.md`, *Permissions*.
+
 ### OrcaSlicer reports plugin status Error after a locally built wheel
 
 Use the included `BUILD_LASERCA.bat` / `build_wheel.py`. The builder writes wheel metadata and generated Python source with consistent LF line endings and creates the required wheel structure/RECORD hashes.
 
 Do not rename the wheel to remove `py3-none-any`; those tags are part of the wheel filename format.
 
-### OrcaSlicer still loads an old 1.0.0
+### OrcaSlicer still loads an old version
 
-Remove the existing Laserca plugin, restart OrcaSlicer, install new Laseca, and restart again.
+Remove the existing Laserca plugin, restart OrcaSlicer, install the new wheel, and restart again.
+
+### Import DXF / Open / Save does not show a file dialog
+
+Windows uses the system dialogs. On macOS and Linux the import buttons open the file chooser of the OrcaSlicer web view and saving opens a path dialog prefilled with your Downloads folder. If a dialog cannot be shown, a path dialog appears with a **Browse…** button and a field for the complete file path. **Shift+click** on an import button always opens the path dialog.
+
+### Linux: cannot open the serial port
+
+Add your user to the `dialout` group (`uucp` on Arch), then sign in again.
+
+### Text Maker reports a missing package on Linux or macOS
+
+Install `fonttools` for the Python used by OrcaSlicer (`pip install fonttools`). Windows does not need it.
 
 ### Machine 0,0 job will not start
 
