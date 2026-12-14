@@ -4,8 +4,10 @@ Run: python tests/verify_platforms.py
 """
 from __future__ import annotations
 
+import base64
 import ctypes
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -18,6 +20,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 MODULE = Path(__file__).resolve().parents[1] / 'src/laserca/plugin.py'
+RUNNER = Path(__file__).with_name('platform_runner.js')
 
 
 class _Base:
@@ -59,6 +62,13 @@ def posix_os():
     shim.__dict__.update(os.__dict__)
     shim.name = 'posix'
     return shim
+
+
+def page_call(**job):
+    cp = subprocess.run(['node', str(RUNNER)], input=json.dumps(job), encoding='utf-8', capture_output=True, timeout=15)
+    if cp.returncode:
+        raise AssertionError(cp.stderr)
+    return json.loads(cp.stdout)
 
 
 def which_only(*names):
@@ -214,17 +224,175 @@ class PageHandlerTests(unittest.TestCase):
             self.page.on_message({'command': 'save_gcode_to_path', 'path': 'out', 'text': 'M5\n'})
         self.assertEqual((self.dir / 'out.gcode').read_text(encoding='utf-8'), 'M5\n')
 
+    def test_import_recognises_dxf_and_gerber(self):
+        files = {
+            'part.dxf': ('0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n', 'file_dxf'),
+            'top.GTL': ('%FSLAX46Y46*%\n%MOMM*%\nM02*\n', 'file_gerber'),
+            'drawing.txt': ('  0\nSECTION\n  2\nHEADER\n0\nEOF\n', 'file_dxf'),
+            'mask.out': ('G04 mask*\n%FSLAX46Y46*%\n%ADD10C,1*%\nD10*\nX0Y0D03*\nM02*\n', 'file_gerber'),
+        }
+        for name, (text, command) in files.items():
+            (self.dir / name).write_text(text, encoding='utf-8')
+            self.page.on_message({'command': 'open_import_path', 'path': str(self.dir / name)})
+            self.assertEqual((self.page.posted[-1]['command'], self.page.posted[-1]['name']), (command, name))
+        (self.dir / 'notes.txt').write_text('hello\n', encoding='utf-8')
+        self.page.on_message({'command': 'open_import_path', 'path': str(self.dir / 'notes.txt')})
+        self.assertEqual(self.page.posted[-1]['command'], 'error')
+        self.assertIn('not a DXF drawing, a Gerber file, a Ruida job (.rd) or a picture', self.page.posted[-1]['message'])
+
+    def test_import_delivers_pictures(self):
+        png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgAB4iG8MwAAAABJRU5ErkJggg==')
+        for name, mime in (('photo.PNG', 'image/png'), ('scan.jpeg', 'image/jpeg'), ('logo.webp', 'image/webp')):
+            (self.dir / name).write_bytes(png)
+            self.page.on_message({'command': 'open_import_path', 'path': str(self.dir / name)})
+            posted = self.page.posted[-1]
+            self.assertEqual((posted['command'], posted['name'], posted['path'], posted['mime']),
+                             ('file_image', name, str(self.dir / name), mime))
+            self.assertEqual(base64.b64decode(posted['data']), png)
+
+    def test_import_dialog_offers_all_supported_files_first(self):
+        seen = []
+        with patch.object(plugin, 'os', posix_os()), \
+                patch.object(plugin, '_open_file', lambda title, parts, ext='': seen.append(parts)):
+            self.page.on_message({'command': 'open_import'})
+            deadline = time.time() + 5
+            while not seen and time.time() < deadline:
+                time.sleep(0.01)
+        label, patterns = seen[0][0]
+        self.assertEqual(label, 'All supported files')
+        self.assertIn('*.dxf', patterns.split(';'))
+        self.assertIn('*.gbr', patterns.split(';'))
+        self.assertIn('*.rd', patterns.split(';'))
+        self.assertIn(('Ruida job (*.rd)', '*.rd'), seen[0])
+        self.assertIn('*.png', patterns.split(';'))
+        self.assertIn(('Picture (*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp)', '*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp'), seen[0])
+        self.assertEqual(seen[0][-1], ('All files', '*.*'))
+
     def test_cp1250_dxf_is_decoded(self):
         dxf = self.dir / 'cz.dxf'
         dxf.write_bytes('0\nSECTION\n8\nŘezání\n'.encode('cp1250'))
         self.page.on_message({'command': 'open_dxf_path', 'path': str(dxf)})
         self.assertIn('Řezání', self.page.posted[-1]['text'])
 
+    def test_version_matches_version_txt(self):
+        version = (MODULE.parents[2] / 'VERSION.txt').read_text(encoding='utf-8').strip()
+        self.assertEqual(plugin.LASERCA_VERSION, version)
+        self.page.on_message({'command': 'init'})
+        init = [m for m in self.page.posted if m['command'] == 'init'][-1]
+        self.assertEqual(init['version'], version)
+
     def test_init_reports_picker_capability(self):
         with patch.object(plugin, '_native_picker_available', return_value=False):
             self.page.on_message({'command': 'init'})
         init = [m for m in self.page.posted if m['command'] == 'init'][-1]
         self.assertIs(init['nativePicker'], False)
+
+
+    def test_existing_file_is_replaced_only_after_a_question(self):
+        target = self.dir / 'job.gcode'
+        target.write_text('old', encoding='utf-8')
+        for kind, command, name in (('gcode', 'save_gcode_to_path', 'job.gcode'),
+                                    ('project', 'save_project_to_path', 'job.gcode'),
+                                    ('rd', 'save_rd_to_path', 'job.gcode')):
+            with self.subTest(kind=kind), patch.object(plugin, '_ruida_file_bytes', return_value=b'new'):
+                message = {'command': command, 'path': str(self.dir / name), 'text': 'new'}
+                self.page.on_message(message)
+                self.assertEqual(self.page.posted[-1], {'command': 'save_exists', 'kind': kind, 'path': str(target)})
+                self.assertEqual(target.read_text(encoding='utf-8'), 'old')
+                self.page.on_message({**message, 'overwrite': True})
+                self.assertEqual(self.page.posted[-1]['command'], 'file_saved')
+                self.assertEqual(target.read_text(encoding='utf-8'), 'new')
+                target.write_text('old', encoding='utf-8')
+
+    def test_binary_dxf_from_the_web_view_is_decoded(self):
+        data = plugin.BINARY_DXF_SENTINEL + b'\x00SECTION\x00\x02ENTITIES\x00\x00EOF\x00'
+        self.page.on_message({'command': 'open_binary_dxf', 'name': 'b.dxf', 'data': base64.b64encode(data).decode()})
+        self.assertEqual(self.page.posted[-1], {'command': 'file_dxf', 'name': 'b.dxf', 'path': '',
+                                                'text': '0\nSECTION\n2\nENTITIES\n0\nEOF\n'})
+
+    def test_failed_automatic_save_is_reported_once(self):
+        message = {'command': 'save_machine_settings', 'machineSettings': {}, 'laserModuleLibraries': {}}
+        with patch.object(plugin, '_save_laser_libraries', side_effect=PermissionError('denied')):
+            for explicit in (False, False, True):
+                self.page.on_message({**message, 'explicit': explicit})
+        self.assertEqual([(m['command'], m['ok']) for m in self.page.posted], [('machine_settings_saved', False)] * 2)
+
+    def test_linux_download_folder_can_have_a_translated_name(self):
+        (self.dir / 'Stažené').mkdir()
+        (self.dir / '.config').mkdir()
+        (self.dir / '.config' / 'user-dirs.dirs').write_text('# x\nXDG_DESKTOP_DIR="$HOME/Plocha"\n'
+                                                             'XDG_DOWNLOAD_DIR="$HOME/Stažené"\n', encoding='utf-8')
+        with patch.object(plugin, 'os', posix_os()), patch.object(plugin.sys, 'platform', 'linux'), \
+                patch.object(plugin.Path, 'home', return_value=self.dir):
+            self.assertEqual(plugin._user_dialog_dir(), self.dir / 'Stažené')
+
+
+def printer(name='CO2', start='zero', **orca):
+    return {'name': name, 'label': name, 'bedWidth': 300, **orca, 'lasercaFile': name + '.json',
+            'lasercaSettings': {'activeLaserModuleId': 'laser 1', 'laserModules': [
+                {'id': 'laser 1', 'name': 'Laser 1', 'libraryKey': 'laser 1', 'settings': {'startFrom': start}}]}}
+
+
+class PrinterRefreshTests(unittest.TestCase):
+    """Linux sends a focus event after every drop-down, and the page then asks for the printers again."""
+
+    def refresh(self, *refreshes, connected=False):
+        state = {'printers': [printer(), printer('Other')], 'activePrinterName': 'CO2', 'connected': connected,
+                 'laserModuleLibraries': {'laser 1': {'key': 'laser 1', 'name': 'Laser 1', 'techPresets': []}},
+                 'machineSettings': {'CO2': printer(start='current')['lasercaSettings'],
+                                     'Other': printer('Other')['lasercaSettings']}}
+        out = page_call(call='refresh', state=state, refreshes=refreshes)
+        return out['log'], out['state']
+
+    def start_from(self, state, name='CO2'):
+        return state['machineSettings'][name]['laserModules'][0]['settings']['startFrom']
+
+    def test_refresh_keeps_unsaved_settings_and_the_job(self):
+        log, state = self.refresh([[printer(), printer('Other')], 'CO2'])
+        self.assertEqual(log, [])
+        self.assertEqual(self.start_from(state), 'current')
+
+    def test_changed_bed_is_applied_and_settings_stay(self):
+        log, state = self.refresh([[printer(bedWidth=320), printer('Other')], 'CO2'])
+        self.assertEqual(log, ['snapshot', 'apply'])
+        self.assertEqual(self.start_from(state), 'current')
+
+    def test_other_printer_is_selected(self):
+        log, state = self.refresh([[printer(), printer('Other')], 'Other'], connected=True)
+        self.assertEqual(log, ['snapshot', 'post disconnect', 'apply', 'save true'])
+        self.assertEqual(state['activePrinterName'], 'Other')
+        self.assertEqual(self.start_from(state), 'current')
+
+    def test_new_printer_takes_its_saved_settings(self):
+        _log, state = self.refresh([[printer(), printer('New', start='current')], 'CO2'])
+        self.assertEqual(self.start_from(state, 'New'), 'current')
+
+    def test_empty_list_changes_nothing(self):
+        log, state = self.refresh([[], ''], [None, 'CO2'])
+        self.assertEqual((log, len(state['printers'])), ([], 2))
+
+    def test_unknown_printer_is_looked_up_once(self):
+        state = {'printers': [printer()], 'activePrinterName': 'CO2', 'machineSettings': {}}
+        out = page_call(call='select', state=state, names=['Unknown', 'Unknown', 'CO2', 'Unknown'])
+        self.assertEqual(out['log'], ['post printers', 'post printers'])
+
+
+class WebViewTests(unittest.TestCase):
+    def test_binary_dxf_is_recognised(self):
+        data = plugin.BINARY_DXF_SENTINEL + bytes(range(256)) * 300
+        out = page_call(call='binary', data=base64.b64encode(data).decode())
+        self.assertEqual(out, {'binary': True, 'base64': base64.b64encode(data).decode()})
+        self.assertFalse(page_call(call='binary', data=base64.b64encode(b'0\nSECTION\n' * 9).decode())['binary'])
+
+    def test_wheel_zoom(self):
+        notch_in, notch_out, line, touchpad, sideways = page_call(call='wheel', events=[
+            {'deltaY': -100, 'deltaMode': 0}, {'deltaY': 120, 'deltaMode': 0}, {'deltaY': -3, 'deltaMode': 1},
+            {'deltaY': -4, 'deltaMode': 0}, {'deltaY': 0, 'deltaMode': 0}])
+        self.assertAlmostEqual(notch_in, 1.12)
+        self.assertAlmostEqual(notch_out, 1 / 1.12)
+        self.assertAlmostEqual(line, 1.12)
+        self.assertTrue(1 < touchpad < 1.02)
+        self.assertEqual(sideways, 1)
 
 
 class FontOutlineTests(unittest.TestCase):
@@ -254,6 +422,17 @@ class FontOutlineTests(unittest.TestCase):
                 joined = sum(1 for a, b in zip(segments, segments[1:])
                              if abs(a[2] - b[0]) < 1e-5 and abs(a[3] - b[1]) < 1e-5)
                 self.assertGreater(joined, len(segments) * 0.8)
+
+    def test_font_lookup_prefers_the_regular_style(self):
+        names = ('NotoSans-Bold', 'NotoSans-Regular', 'NotoSans-Thin', 'NotoSansMono-Regular', 'Ubuntu-B', 'Ubuntu-R',
+                 'Inter-Italic[wght]', 'Inter[opsz,wght]', 'Roboto-Bold', 'Roboto-VariableFont_wdth,wght', 'Arial Bold', 'Arial')
+        files = tuple(f'/fonts/{name}.ttf' for name in names)
+        for family, expected in (('Noto Sans', 'NotoSans-Regular'), ('Ubuntu', 'Ubuntu-R'), ('Inter', 'Inter[opsz,wght]'),
+                                 ('Roboto', 'Roboto-VariableFont_wdth,wght'), ('Arial', 'Arial')):
+            plugin._find_font_path.cache_clear()
+            with self.subTest(family=family), patch.object(plugin, '_font_files', return_value=files):
+                self.assertEqual(Path(plugin._find_font_path(family)[0]).stem, expected)
+        plugin._find_font_path.cache_clear()
 
     def test_font_lookup_uses_files_only(self):
         plugin._font_files.cache_clear()
@@ -322,6 +501,13 @@ class PermissionTests(unittest.TestCase):
         self.assertNotIn('/dev/ttyUSB0', wanted['fs_readwrite'])
 
 
+    def test_macos_request_covers_the_port_listing(self):
+        with patch.object(plugin, 'os', posix_os()), patch.object(plugin.sys, 'platform', 'darwin'):
+            wanted = plugin._permission_request()
+        self.assertIn(str(Path('/dev')) + os.sep + '*', wanted['fs_read'])
+        self.assertNotIn(str(Path('/dev')) + os.sep + '*', wanted['fs_readwrite'])
+
+
 class FileWriteTests(unittest.TestCase):
     def test_json_is_written_in_place_without_temporary_files(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -334,8 +520,11 @@ class FileWriteTests(unittest.TestCase):
             self.assertEqual([p.name for p in target.parent.iterdir()], ['machine.json'])
 
     def test_codecs_are_resolved_at_load(self):
-        for name in ('utf_8_sig', 'cp1250', 'cp1252'):
-            self.assertTrue(plugin.codecs.lookup(name))
+        for name in ('utf_8_sig', 'cp1250', 'cp1252', 'idna'):
+            self.assertIn('encodings.' + name, sys.modules)
+        if plugin.TTFont is not None:
+            for table in ('_c_m_a_p', '_g_l_y_f', '_h_m_t_x', '_p_o_s_t', 'C_F_F_'):
+                self.assertIn('fontTools.ttLib.tables.' + table, sys.modules)
 
 
 class SerialTests(unittest.TestCase):
@@ -360,6 +549,54 @@ class SerialTests(unittest.TestCase):
             port.close()
             os.close(master)
             os.close(slave)
+
+    def fake_posix(self, **os_calls):
+        shim = posix_os()
+        shim.__dict__.update(O_RDWR=2, O_NOCTTY=0, O_NONBLOCK=0, open=lambda *a: 7, close=lambda fd: None)
+        shim.__dict__.update(os_calls)
+        names = dict.fromkeys(('IGNPAR', 'PARENB', 'CSTOPB', 'CSIZE', 'CS8', 'CLOCAL', 'CREAD', 'VMIN', 'VTIME', 'TCSANOW', 'TCIOFLUSH'), 0)
+        termios = types.SimpleNamespace(**names, B115200=4098, B38400=15, CBAUD=0o10017, calls=[],
+                                        tcgetattr=lambda fd: [0, 0, 0, 0, 0, 0, [0] * 32], tcflush=lambda fd, q: None)
+        termios.tcsetattr = lambda fd, when, attr: termios.calls.append(attr[4])
+        fcntl = types.SimpleNamespace(calls=[])
+        fcntl.ioctl = lambda fd, request, buf: fcntl.calls.append((request, bytes(buf)))
+        return termios, fcntl, (patch.object(plugin, 'os', shim), patch.object(plugin, 'termios', termios),
+                                patch.object(plugin, 'fcntl', fcntl), patch.object(plugin.select, 'select', lambda r, w, x, t: (r, w, x)))
+
+    def open_fake(self, baud, system, **os_calls):
+        termios, fcntl, patches = self.fake_posix(**os_calls)
+        for item in (*patches, patch.object(plugin.sys, 'platform', system)):
+            item.start()
+            self.addCleanup(item.stop)
+        port = plugin.PosixSerial('/dev/ttyUSB0', baud)
+        port.open()
+        return port, termios, fcntl
+
+    def test_posix_baud_rates(self):
+        _port, termios, fcntl = self.open_fake(115200, 'linux')
+        self.assertEqual((termios.calls, fcntl.calls), ([4098], []))
+        _port, termios, fcntl = self.open_fake(250000, 'linux')
+        self.assertEqual([request for request, _ in fcntl.calls], [0x802C542A, 0x402C542B])
+        values = plugin.struct.unpack('11i', fcntl.calls[1][1][:44])
+        self.assertEqual((values[2], values[9], values[10]), (0o10000, 250000, 250000))
+        _port, _termios, fcntl = self.open_fake(250000, 'darwin')
+        self.assertEqual(fcntl.calls, [(0x80045402, plugin.struct.pack('i', 250000))])
+
+    def test_unplugged_posix_port_raises_instead_of_spinning(self):
+        port, _termios, _fcntl = self.open_fake(115200, 'linux', read=lambda fd, size: b'')
+        with self.assertRaisesRegex(OSError, 'disconnected'):
+            port.read()
+
+    def test_lost_connection_is_shown_as_disconnected(self):
+        def read(_size):
+            raise OSError('/dev/ttyUSB0 was disconnected')
+        page = plugin.LaserPage()
+        page._serial = types.SimpleNamespace(is_open=True, read=read, close=lambda: None)
+        page._start_reader()
+        page._reader_thread.join(5)
+        self.assertIsNone(page._serial)
+        self.assertEqual([(m['command'], m.get('connected')) for m in page.posted],
+                         [('serial_rx', None), ('serial_status', False)])
 
     def test_port_listing_does_not_fail(self):
         self.assertIsInstance(plugin._list_ports(), list)

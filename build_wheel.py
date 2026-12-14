@@ -8,13 +8,14 @@ import csv
 import hashlib
 import io
 import json
+import re
 import shutil
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src" / "laserca"
-VERSION = (ROOT / "VERSION.txt").read_text(encoding="utf-8").strip() or "1.1.0"
+VERSION = (ROOT / "VERSION.txt").read_text(encoding="utf-8").strip() or "1.2.0"
 DIST = ROOT / "dist"
 BUILD = ROOT / "build"
 
@@ -29,6 +30,9 @@ pkg = BUILD / "laserca"
 plugin = (SRC / "plugin.py").read_text(encoding="utf-8")
 page = (SRC / "page.html").read_text(encoding="utf-8")
 i18n = json.loads((SRC / "i18n.json").read_text(encoding="utf-8"))["translations"]
+plugin, count = re.subn(r'^LASERCA_VERSION = ".*"$', f'LASERCA_VERSION = "{VERSION}"', plugin, count=1, flags=re.M)
+if count != 1:
+    raise SystemExit("plugin.py has no LASERCA_VERSION line")
 plugin = plugin.replace('PAGE = ""', "PAGE = " + repr(page), 1)
 plugin = plugin.replace("I18N = {}", "I18N = " + repr(i18n), 1)
 

@@ -5,6 +5,77 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-13
+
+### Added
+- **Gerber (RS-274X) import** for any Gerber image: copper, solder mask, paste stencil, legend, board outline, or artwork for photoresist exposure and screen printing.
+  - **Fill the dark areas** fills the image as drawn. **Fill the clear areas** fills everything inside a frame except the image, for positive resist or negative film. **Lines only** draws centre lines and outlines without fill.
+  - Overlapping shapes are filled once, clear-polarity (`%LPC%`) shapes cut holes, and negative images (`%IPNEG%`) are inverted.
+  - Standard apertures, aperture macros (KiCad rounded pads included), regions, arcs, step and repeat, millimetre and inch files. Unsupported commands are reported as warnings.
+  - Each import goes onto its own layer, keeps the coordinates of the file and can be mirrored. It is one group; **Ungroup** splits it into single pads, traces and regions.
+- **Ruida `.rd` import.** **Import** reads the job files that RDWorks (**Save to UFile**), LightBurn (**Save RD File**) and Laserca (**Save .rd**) write, on Windows, Linux and macOS. The scramble key (0x88, 0x11 or 0x38) is found from the file.
+  - Cuts come back as paths, curves as short lines and engraving as scan lines. Each layer of the file becomes a layer with its speed, minimum and maximum power and air assist.
+  - A job that fits on the work area keeps its position for the home corner set in Settings. A job made to start from the head is put in the bottom-left corner.
+  - RDWorks project files (`.rld`) cannot be read; their format is not published.
+- **Picture import and engraving.** **Import** reads PNG, JPG, BMP, GIF and WebP pictures. A picture is an object like any other: move, scale, rotate, mirror and copy it.
+  - The **Picture** bar sets the mode (grayscale, threshold, or an ordered, Floyd-Steinberg, Atkinson, Jarvis or Stucki dither), brightness, contrast, gamma, threshold and invert. The editor shows the result.
+  - New layer mode **Image engraving** with speed, min and max power, line interval (with its DPI), scan direction, bidirectional and overscan. In grayscale the power of each dot follows its shade.
+  - Pictures are saved in the project file.
+- **Ruida controllers (experimental)**, requested in [issue #1](https://github.com/CICHR/Laserca-OrcaSlicer_Plugin/issues/1). Tested on an RDLC320 over USB. LAN, saved `.rd` files and other controllers have not been tested on real hardware, so start with low power on a scrap piece and stay at the machine.
+  - **Settings → Controller → Controller type: Ruida (experimental)** converts the generated G-code into a Ruida RD job and sends it over USB or LAN. **Save .rd** writes the job for the USB stick of the controller.
+  - **Start from: Machine 0,0** runs the job where the editor shows it, and **Current head position** puts the chosen **Object origin** at the head. Ruida controllers run every job from the head, so Laserca reads the head position before sending and measures the job from it. A job that would reach outside the bed is not sent.
+  - Jog in X and Y, **Home X/Y**, reading the head position (**◆**), Pause, Resume and Stop.
+  - Quick commands and console lines such as `G28`, `G0 X Y`, `G4` and `M114` are translated into Ruida commands. If a line has no Ruida equivalent, nothing is sent and the message names the line.
+  - The G-code preview has a **Ruida job** view that lists the commands that are sent.
+  - The protocol follows the open-source [MeerK40t](https://github.com/meerk40t/meerk40t) project and the [kkaempf/ruida](https://github.com/kkaempf/ruida) documentation.
+- **Edit nodes** tool, made for closing shapes so they can be fill engraved:
+  - Open ends are orange circles, and the bar counts them; **All paths closed** means the selection can be filled.
+  - Drag a point; drop it on another point to join the two. Double-click a line to add a point. Delete removes the selected points or line.
+  - **Break here** makes the selected point separate points on the same spot, drawn a few pixels apart, so each line end can be moved on its own.
+  - Select several points with Shift+click or by dragging a box around them. **Join** puts them on one point, and **Close path** connects two of them with a line.
+  - With no points selected, **Close path** links the open lines of the selection into closed shapes with straight lines, nearest ends first, and makes each shape one object. Separate shapes are not linked to each other, and a single straight line is not closed onto itself.
+  - With more than two points selected, **Join** joins only the ones that are closer than **Gap** (0.1 mm by default) to another selected point. The others stay where they are, and the open ends among them are circled in red. Points inside closed shapes are not joined, so small circles and letters keep their shape. With no points selected, **Join** changes nothing and says so.
+  - Lines left doubled between the same two points are removed, because they would cancel out in a fill.
+- **Trim** tool: click a piece of a line, circle or curve to cut it back to the nearest crossings.
+- **Close path** and **Break apart** in the edit bar and the right-click menu, next to **Join**. **Break apart** splits the selected objects into single lines, each an object of its own, so the Select tool picks one line.
+- **Undo and redo** with Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z (Cmd on macOS), or in the right-click menu of the work area. Up to 100 steps of changes to objects, layers and layer settings.
+- **Copy pattern** (tool bar, below Text) repeats the selection in a grid, along a line or around a point, with a preview before the copies are made. Spacing can be given as gap, pitch or total length. The centre of a circular pattern is picked on an anchor point of the drawing: a corner, end point, midpoint, centre or quadrant point.
+- **Groups.** **Group** and **Ungroup** in Object tools and in the right-click menu. Objects in a group are selected, moved and transformed together, and groups are saved in the project file.
+- **New layer settings.** Fill engraving: scan direction (X, Y or any angle), bidirectional or one-direction fill, overscan and crosshatch. Cut and line engraving: overcut of closed shapes. All modes: air assist, with the on and off commands set in Settings (`M8`/`M9` by default). They are saved in projects and material presets; with the defaults the G-code is the same as before.
+- **DXF import reads much more.**
+  - Blocks (`INSERT`): nested, scaled, rotated, mirrored, in arrays and drawn in other units. Before, a drawing made of blocks imported nothing. Each block becomes a group.
+  - `ELLIPSE`, `HATCH` boundaries, `SOLID` and `TRACE` outlines. A hatch boundary that repeats an outline already in the drawing is not added twice.
+  - Drawing units (`$INSUNITS`). A file without a unit opens a **DXF units** dialog that shows the resulting size for each unit and remembers the choice.
+  - Binary DXF, R12 files, mirrored arcs and circles, and files with doubled carriage returns. Paper space and layers that are off or frozen are left out, and the console lists what was skipped.
+- **Machine 0,0 on G-code controllers:** before the job starts, Laserca reads the work offset from GRBL and Klipper over USB and from Duet over the network and shifts the job by it. An origin set with `G92` or `G10 L20` no longer moves the job away from where the editor shows it.
+- Serial connections at 250000 baud on Linux and macOS without `pyserial`.
+- Tests for Gerber, Ruida (against a simulated controller), the `.rd` import, pictures, the edit tools, DXF, work offsets, layer settings and copy patterns.
+
+### Changed
+- **One Import button** for DXF, Gerber, Ruida `.rd` files and pictures replaces Import DXF. The file type is recognised by its extension or, if that is unusual, by its content. The file dialog has a filter for each type.
+- **New icons in the left toolbar**, so every tool looks different: the two spline tools, Edit nodes, Copy pattern and Test pattern were easy to mix up. The toolbar scrolls when the window is too low to show all tools.
+- A click without dragging on an object inside a larger selection selects that object, or its group, alone.
+- The **Test pattern** button moved to the bottom of the tool bar, above Fit view.
+- All top bar buttons have the same size, which follows the longest translated label.
+- **Settings → Information** shows the real plugin version; it said 1.0.
+- Project files store groups, Gerber fill groups and the new layer settings, which older versions ignore. A project that holds a picture is saved as project version 5, which Laserca 1.1.0 and older cannot open; projects without pictures stay version 4.
+- macOS: **Delete** removes the selected objects, **Cmd**+click adds to the selection, **Cmd+D** duplicates, and **Ctrl**+click works as a right click.
+- Touchpads zoom smoothly, and swiping sideways no longer zooms.
+- Linux and macOS: Laserca asks before it overwrites an existing file. If it cannot save the settings, it says so.
+
+### Fixed
+- **Linux: start position and other drop-downs jumped back** to their old value, for example **Current head position** to **Machine 0,0**. Every drop-down or file dialog also deleted the generated or loaded G-code. Laserca reloaded the saved settings each time the window got the focus. On any system, this could also happen on returning to the OrcaSlicer window.
+- Linux and macOS: Text Maker could take a bold or thin font instead of the regular one.
+- Linux and macOS: unplugging the serial cable could keep one processor core busy. The console now reports it.
+- After a lost serial connection the status still said **Connected**.
+- The job progress in the status bar could cover the text next to it.
+- Linux: the save dialog suggested the home folder when the Downloads folder has a translated name.
+- Importing a DXF file deleted everything already in the editor. An import now adds to the current job and selects the new objects, and every file keeps its coordinates. Objects on a DXF layer with the name of an existing layer take over that layer's settings. Only **New** and **Open project** start a different job.
+- The editor lagged with large drawings: one redraw of 150 000 edges took 5 to 20 seconds and now takes a fraction of a second. The G-code preview reads the G-code once instead of on every redraw.
+- Back on the **Editor** tab after the G-code preview, the bed could be off the screen. The editor now shows the whole bed.
+- The **Delete** icon was hard to see in the dark theme.
+- The COM port box could be too narrow to show the port name, and a saved port that was no longer connected left it at "COM…". The box is wider, it picks the first port found when the saved one is gone, and it shows only "COM" when there is no port.
+
 ## [1.1.0] - 2026-11-17
 
 Changes since 1.0.0. On Windows the Win32 file dialogs, Win32 serial port and GDI text outlines work as in 1.0.0.

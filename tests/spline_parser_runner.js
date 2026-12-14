@@ -14,5 +14,6 @@ const scope={
 };
 vm.createContext(scope);vm.runInContext(html.slice(start,end),scope,{timeout:12000});
 const dxf=fs.readFileSync(0,'utf8');
-try{const result=scope.parseDXF(dxf);process.stdout.write(JSON.stringify(result));}
+const opts=process.env.LASERCA_DXF_OPTS?JSON.parse(process.env.LASERCA_DXF_OPTS):{};
+try{const result=scope.parseDXF(dxf,opts);process.stdout.write(JSON.stringify(result));}
 catch(e){process.stdout.write(JSON.stringify({error:String(e)}));process.exitCode=1;}

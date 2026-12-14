@@ -51,14 +51,14 @@ def run():
 
             # Native chooser available: the button asks the Python backend.
             page.evaluate("window._msgs=[]")
-            page.click('#importDxfBtn')
-            assert page.evaluate("window._msgs.map(m=>m.command)") == ['open_dxf']
+            page.click('#importBtn')
+            assert page.evaluate("window._msgs.map(m=>m.command)") == ['open_import']
 
             # No native chooser: the button opens the webview file input and imports through it.
             page.evaluate("window._handler({command:'init',ports:[],printers:[],fonts:[],settings:{},nativePicker:false})")
             page.evaluate("window._msgs=[]")
             with page.expect_file_chooser() as chooser:
-                page.click('#importDxfBtn')
+                page.click('#importBtn')
             assert page.evaluate("window._msgs.length") == 0
             chooser.value.set_files(files=[{'name': 'part.dxf', 'mimeType': 'application/octet-stream',
                                             'buffer': dxf_entity([('LINE', [(10, 0), (20, 0), (11, 10), (21, 10)])]).encode()}])

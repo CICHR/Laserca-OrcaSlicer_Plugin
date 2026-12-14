@@ -131,7 +131,6 @@
         "Laser project": "Laser Projecte",
         "Laser project (*.lcrrf.json)": "Laser Projecte (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Capa",
         "Layer / mode": "Capa / mode",
         "Layer and color": "Capa i Color",
@@ -247,7 +246,6 @@
         "Test connection": "Prova la connexió",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -391,7 +389,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Àrea accessible del làser",
-        "No reachable laser area": "No hi ha cap àrea accessible del làser"
+        "No reachable laser area": "No hi ha cap àrea accessible del làser",
+        "Import": "Importar"
       },
       "terms": {}
     },
@@ -526,7 +525,6 @@
         "Laser project": "Laser projekt",
         "Laser project (*.lcrrf.json)": "Laser projekt (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Vrstva",
         "Layer / mode": "Vrstva / režim",
         "Layer and color": "Vrstva a barva",
@@ -642,7 +640,6 @@
         "Test connection": "Test připojení",
         "The OrcaSlicer profile does not contain a saved print_host.": "Profil OrcaSliceru nemá uložený print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "Aktuální poloha laserové hlavy se bere jako zvolený výchozí bod objektu. G-code se generuje relativně od této pozice.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "Projekt obsahuje 3D referenční model. 3D projekce není v Laserca 1.0 aktivní.",
         "There is nothing to save.": "Není co uložit.",
         "This object has zero size on one axis; that axis cannot be scaled.": "Tento objekt má v jednom směru nulovou velikost; tuto osu nelze škálovat.",
         "This plugin uses native Windows dialogs.": "Tento plugin používá nativní dialogy Windows.",
@@ -786,7 +783,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Dosažitelná oblast laseru",
-        "No reachable laser area": "Žádná dosažitelná oblast laseru"
+        "No reachable laser area": "Žádná dosažitelná oblast laseru",
+        "Import": "Import"
       },
       "terms": {}
     },
@@ -921,7 +919,6 @@
         "Laser project": "Laser Projekt",
         "Laser project (*.lcrrf.json)": "Laser Projekt (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Schicht",
         "Layer / mode": "Ebene / Modus",
         "Layer and color": "Schicht und Farbe",
@@ -1037,7 +1034,6 @@
         "Test connection": "Verbindung testen",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -1181,7 +1177,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Erreichbarer Laserbereich",
-        "No reachable laser area": "Kein erreichbarer Laserbereich"
+        "No reachable laser area": "Kein erreichbarer Laserbereich",
+        "Import": "Importieren"
       },
       "terms": {}
     },
@@ -1316,7 +1313,6 @@
         "Laser project": "Laser project",
         "Laser project (*.lcrrf.json)": "Laser project (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Layer",
         "Layer / mode": "Layer / mode",
         "Layer and color": "Layer and color",
@@ -1432,7 +1428,6 @@
         "Test connection": "Test connection",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -1575,7 +1570,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Reachable laser area",
-        "No reachable laser area": "No reachable laser area"
+        "No reachable laser area": "No reachable laser area",
+        "Import": "Import"
       },
       "terms": {}
     },
@@ -1710,7 +1706,6 @@
         "Laser project": "Laser Proyecto",
         "Laser project (*.lcrrf.json)": "Laser Proyecto (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Capa",
         "Layer / mode": "Capa / modo",
         "Layer and color": "Capa y Color",
@@ -1826,7 +1821,6 @@
         "Test connection": "Probar conexión",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -1970,7 +1964,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Área alcanzable del láser",
-        "No reachable laser area": "No hay un área alcanzable del láser"
+        "No reachable laser area": "No hay un área alcanzable del láser",
+        "Import": "Importar"
       },
       "terms": {}
     },
@@ -2105,7 +2100,6 @@
         "Laser project": "Laser Proiektua",
         "Laser project (*.lcrrf.json)": "Laser Proiektua (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Geruza",
         "Layer / mode": "Geruza / modua",
         "Layer and color": "Geruza eta Kolorea",
@@ -2221,7 +2215,6 @@
         "Test connection": "Probatu konexioa",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -2365,7 +2358,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Laser-eremu irisgarria",
-        "No reachable laser area": "Ez dago laser-eremu irisgarririk"
+        "No reachable laser area": "Ez dago laser-eremu irisgarririk",
+        "Import": "Inportatu"
       },
       "terms": {}
     },
@@ -2500,7 +2494,6 @@
         "Laser project": "Laser Projet",
         "Laser project (*.lcrrf.json)": "Laser Projet (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Couche",
         "Layer / mode": "Couche / mode",
         "Layer and color": "Couche et Couleur",
@@ -2616,7 +2609,6 @@
         "Test connection": "Tester la connexion",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -2760,7 +2752,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Zone accessible du laser",
-        "No reachable laser area": "Aucune zone accessible du laser"
+        "No reachable laser area": "Aucune zone accessible du laser",
+        "Import": "Importer"
       },
       "terms": {}
     },
@@ -2895,7 +2888,6 @@
         "Laser project": "Laser Projekt",
         "Laser project (*.lcrrf.json)": "Laser Projekt (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Réteg",
         "Layer / mode": "Réteg / mód",
         "Layer and color": "Réteg és Szín",
@@ -3011,7 +3003,6 @@
         "Test connection": "Kapcsolat tesztelése",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -3155,7 +3146,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Lézerrel elérhető terület",
-        "No reachable laser area": "Nincs lézerrel elérhető terület"
+        "No reachable laser area": "Nincs lézerrel elérhető terület",
+        "Import": "Importálás"
       },
       "terms": {}
     },
@@ -3290,7 +3282,6 @@
         "Laser project": "Laser Progetto",
         "Laser project (*.lcrrf.json)": "Laser Progetto (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Strato",
         "Layer / mode": "Livello / modalità",
         "Layer and color": "Strato e Colore",
@@ -3406,7 +3397,6 @@
         "Test connection": "Test connessione",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -3550,7 +3540,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Area raggiungibile dal laser",
-        "No reachable laser area": "Nessuna area raggiungibile dal laser"
+        "No reachable laser area": "Nessuna area raggiungibile dal laser",
+        "Import": "Importa"
       },
       "terms": {}
     },
@@ -3685,7 +3676,6 @@
         "Laser project": "Laser プロジェクト",
         "Laser project (*.lcrrf.json)": "Laser プロジェクト (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "積層",
         "Layer / mode": "レイヤー / モード",
         "Layer and color": "積層 および 色",
@@ -3801,7 +3791,6 @@
         "Test connection": "接続テスト",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -3945,7 +3934,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "レーザー到達可能範囲",
-        "No reachable laser area": "レーザー到達可能範囲がありません"
+        "No reachable laser area": "レーザー到達可能範囲がありません",
+        "Import": "インポート"
       },
       "terms": {}
     },
@@ -4080,7 +4070,6 @@
         "Laser project": "Laser 프로젝트",
         "Laser project (*.lcrrf.json)": "Laser 프로젝트 (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "레이어",
         "Layer / mode": "레이어 / 모드",
         "Layer and color": "레이어 그리고 색상",
@@ -4196,7 +4185,6 @@
         "Test connection": "연결 테스트",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -4340,7 +4328,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "레이저 도달 가능 영역",
-        "No reachable laser area": "레이저 도달 가능 영역 없음"
+        "No reachable laser area": "레이저 도달 가능 영역 없음",
+        "Import": "가져오기"
       },
       "terms": {}
     },
@@ -4475,7 +4464,6 @@
         "Laser project": "Laser Projektas",
         "Laser project (*.lcrrf.json)": "Laser Projektas (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Sluoksnis",
         "Layer / mode": "Sluoksnis / režimas",
         "Layer and color": "Sluoksnis ir Spalva",
@@ -4591,7 +4579,6 @@
         "Test connection": "Tikrinti ryšį",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -4735,7 +4722,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Lazerio pasiekiama sritis",
-        "No reachable laser area": "Nėra lazerio pasiekiamos srities"
+        "No reachable laser area": "Nėra lazerio pasiekiamos srities",
+        "Import": "Importuoti"
       },
       "terms": {}
     },
@@ -4870,7 +4858,6 @@
         "Laser project": "Laser Project",
         "Laser project (*.lcrrf.json)": "Laser Project (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Laag",
         "Layer / mode": "Laag / modus",
         "Layer and color": "Laag en Kleur",
@@ -4986,7 +4973,6 @@
         "Test connection": "Verbinding testen",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -5130,7 +5116,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Bereikbaar lasergebied",
-        "No reachable laser area": "Geen bereikbaar lasergebied"
+        "No reachable laser area": "Geen bereikbaar lasergebied",
+        "Import": "Importeren"
       },
       "terms": {}
     },
@@ -5265,7 +5252,6 @@
         "Laser project": "Laser Projekt",
         "Laser project (*.lcrrf.json)": "Laser Projekt (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Warstwa",
         "Layer / mode": "Warstwa / tryb",
         "Layer and color": "Warstwa i Kolor",
@@ -5381,7 +5367,6 @@
         "Test connection": "Testuj połączenie",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -5525,7 +5510,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Dostępny obszar lasera",
-        "No reachable laser area": "Brak dostępnego obszaru lasera"
+        "No reachable laser area": "Brak dostępnego obszaru lasera",
+        "Import": "Importuj"
       },
       "terms": {}
     },
@@ -5660,7 +5646,6 @@
         "Laser project": "Laser Projeto",
         "Laser project (*.lcrrf.json)": "Laser Projeto (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Camada",
         "Layer / mode": "Camada / modo",
         "Layer and color": "Camada e Cor",
@@ -5776,7 +5761,6 @@
         "Test connection": "Testar conexão",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -5920,7 +5904,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Área alcançável do laser",
-        "No reachable laser area": "Nenhuma área alcançável do laser"
+        "No reachable laser area": "Nenhuma área alcançável do laser",
+        "Import": "Importar"
       },
       "terms": {}
     },
@@ -6055,7 +6040,6 @@
         "Laser project": "Laser Проект",
         "Laser project (*.lcrrf.json)": "Laser Проект (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Слой",
         "Layer / mode": "Слой / режим",
         "Layer and color": "Слой и Цвет",
@@ -6171,7 +6155,6 @@
         "Test connection": "Проверить соединение",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -6315,7 +6298,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Доступная область лазера",
-        "No reachable laser area": "Нет доступной области лазера"
+        "No reachable laser area": "Нет доступной области лазера",
+        "Import": "Импорт"
       },
       "terms": {}
     },
@@ -6450,7 +6434,6 @@
         "Laser project": "Laser Projekt",
         "Laser project (*.lcrrf.json)": "Laser Projekt (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Lager",
         "Layer / mode": "Lager / läge",
         "Layer and color": "Lager och Färg",
@@ -6566,7 +6549,6 @@
         "Test connection": "Testa anslutning",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -6710,7 +6692,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Laserens nåbara område",
-        "No reachable laser area": "Inget nåbart laserområde"
+        "No reachable laser area": "Inget nåbart laserområde",
+        "Import": "Importera"
       },
       "terms": {}
     },
@@ -6845,7 +6828,6 @@
         "Laser project": "Laser โปรเจกต์",
         "Laser project (*.lcrrf.json)": "Laser โปรเจกต์ (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "เลเยอร์",
         "Layer / mode": "เลเยอร์ / โหมด",
         "Layer and color": "เลเยอร์ และ สี",
@@ -6961,7 +6943,6 @@
         "Test connection": "ทดสอบการเชื่อมต่อ",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -7105,7 +7086,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "พื้นที่ที่เลเซอร์เข้าถึงได้",
-        "No reachable laser area": "ไม่มีพื้นที่ที่เลเซอร์เข้าถึงได้"
+        "No reachable laser area": "ไม่มีพื้นที่ที่เลเซอร์เข้าถึงได้",
+        "Import": "นำเข้า"
       },
       "terms": {}
     },
@@ -7240,7 +7222,6 @@
         "Laser project": "Laser Proje",
         "Laser project (*.lcrrf.json)": "Laser Proje (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Katman",
         "Layer / mode": "Katman / mod",
         "Layer and color": "Katman ve Renk",
@@ -7356,7 +7337,6 @@
         "Test connection": "Bağlantıyı test et",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -7500,7 +7480,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Lazerin erişebildiği alan",
-        "No reachable laser area": "Erişilebilir lazer alanı yok"
+        "No reachable laser area": "Erişilebilir lazer alanı yok",
+        "Import": "İçe aktar"
       },
       "terms": {}
     },
@@ -7635,7 +7616,6 @@
         "Laser project": "Laser Проєкт",
         "Laser project (*.lcrrf.json)": "Laser Проєкт (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Шар",
         "Layer / mode": "Шар / режим",
         "Layer and color": "Шар і Колір",
@@ -7751,7 +7731,6 @@
         "Test connection": "Перевірити з’єднання",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -7895,7 +7874,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Досяжна область лазера",
-        "No reachable laser area": "Немає досяжної області лазера"
+        "No reachable laser area": "Немає досяжної області лазера",
+        "Import": "Імпорт"
       },
       "terms": {}
     },
@@ -8030,7 +8010,6 @@
         "Laser project": "Laser Dự án",
         "Laser project (*.lcrrf.json)": "Laser Dự án (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "Lớp",
         "Layer / mode": "Lớp / chế độ",
         "Layer and color": "Lớp và Màu",
@@ -8146,7 +8125,6 @@
         "Test connection": "Kiểm tra kết nối",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -8290,7 +8268,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "Vùng laser có thể tiếp cận",
-        "No reachable laser area": "Không có vùng laser có thể tiếp cận"
+        "No reachable laser area": "Không có vùng laser có thể tiếp cận",
+        "Import": "Nhập"
       },
       "terms": {}
     },
@@ -8425,7 +8404,6 @@
         "Laser project": "Laser 项目",
         "Laser project (*.lcrrf.json)": "Laser 项目 (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "层",
         "Layer / mode": "图层 / 模式",
         "Layer and color": "层 和 颜色",
@@ -8541,7 +8519,6 @@
         "Test connection": "测试连接",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -8685,7 +8662,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "激光可达区域",
-        "No reachable laser area": "无激光可达区域"
+        "No reachable laser area": "无激光可达区域",
+        "Import": "导入"
       },
       "terms": {}
     },
@@ -8820,7 +8798,6 @@
         "Laser project": "Laser 專案",
         "Laser project (*.lcrrf.json)": "Laser 專案 (*.lcrrf.json)",
         "Laserca": "Laserca",
-        "Laserca 1.0 · CICHR": "Laserca 1.0 · CICHR",
         "Layer": "層",
         "Layer / mode": "圖層 / 模式",
         "Layer and color": "層 與 顏色",
@@ -8936,7 +8913,6 @@
         "Test connection": "測試連線",
         "The OrcaSlicer profile does not contain a saved print_host.": "The OrcaSlicer profile does not contain a saved print_host.",
         "The current laser head position is used as the selected object origin. G-code is generated relative to this position.": "The current laser head position is used as the selected object origin. G-code is generated relative to this position.",
-        "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.": "The project contains a 3D reference model. 3D projection is not enabled in Laserca 1.0.",
         "There is nothing to save.": "There is nothing to save.",
         "This object has zero size on one axis; that axis cannot be scaled.": "This object has zero size on one axis; that axis cannot be scaled.",
         "This plugin uses native Windows dialogs.": "This plugin uses native Windows dialogs.",
@@ -9080,7 +9056,8 @@
         "Custom Start and End G-code are stored separately for each printer and laser module.": "Custom Start and End G-code are stored separately for each printer and laser module.",
         "Camera stream addresses are stored separately for each printer and laser module.": "Camera stream addresses are stored separately for each printer and laser module.",
         "Reachable laser area": "雷射可達區域",
-        "No reachable laser area": "無雷射可達區域"
+        "No reachable laser area": "無雷射可達區域",
+        "Import": "匯入"
       },
       "terms": {}
     }
