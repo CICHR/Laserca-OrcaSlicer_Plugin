@@ -9,15 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **SVG import**. Filled shapes go to fill engraving layers and strokes to line layers, one layer per colour. Transparency lowers the power of the layer in proportion. Paths, basic shapes, groups, transforms, `<use>`, symbols, CSS rules and the fill rule are read; text and embedded pictures are reported and left out.
-- **Settings → Import → Placement of imported files**: **Center imported file on bed** (the default) or **Respect imported file origin**, for DXF, SVG, Gerber, Ruida `.rd` files and pictures. DXF, Gerber and `.rd` files used to keep the coordinates of the file; choose **Respect imported file origin** for that, for example for several Gerber layers of one board.
-- Layer list: an eye button at the left of each row shows or hides the layer on the work area, and the layers of the selected shapes are marked with a tint, a teal bar and the number of selected objects. With nothing selected, the active layer is marked. The **Speed**, **Power** and **Passes** columns are narrower, so layer names have more room.
-- Line numbers in the **G-code** and **Ruida job** views of the G-code preview. The line of the current step gets a teal bar and stays in view; in the Ruida view it is the command made from that G-code line.
-- The Text maker shows a live preview of the text in the chosen font, with its size in millimetres. It uses the same outlines as **Add text**; before you type, it shows the font name in that font.
+- **Settings → Import → Placement of imported files**: **Center imported file on bed** (the default) or **Respect imported file origin**, for DXF, SVG, Gerber, Ruida `.rd` files and pictures. DXF, Gerber and `.rd` files.
+- **Eye button** at the left of each row shows or hides the layer on the work area.
+- **Line numbers** in the G-code and Ruida job views of the G-code preview.
+- **Text generator** shows a live preview of the text in the chosen font.
 
 ### Changed
 - Generated G-code no longer repeats `M5` (laser off) between paths and leaves out travel moves to where the head already is. A fill engraving job has one line less per scan line, about 20% fewer lines; the moves and the laser power are the same as before.
 - Every new layer starts at 100 % power (it was 20 %), whether it is drawn or added by an import; a Ruida layer keeps the power stored in the file. SVG transparency scales from that, so 50 % opacity gives 50 % power, and a picture burns from 0 % for white to 100 % for black.
-- The help texts are no longer printed in boxes. In Settings, the Layers panel and the DXF units, Gerber and network dialogs they open as a tooltip when the pointer rests 1.3 seconds on the label, heading or button they belong to, like the tooltips of OrcaSlicer. Button tooltips use the same box and delay.
+- The help texts are no longer printed in boxes. In Settings, the Layers panel and the DXF units, Gerber and network dialogs they open as a tooltip when the pointer rests on the label, heading or button they belong to.
 
 ### Fixed
 - Rotation turned the opposite way to the arrows. A positive angle now turns the selection to the right (clockwise) and a negative angle to the left, Enter in the angle field rotates the selection, and the two large buttons show **90°** with a left-turn and a right-turn arrow that match the way they turn.
