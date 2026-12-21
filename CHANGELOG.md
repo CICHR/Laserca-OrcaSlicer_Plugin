@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-19
+
+### Added
+- **SVG import**. Filled shapes go to fill engraving layers and strokes to line layers, one layer per colour. Transparency lowers the power of the layer in proportion. Paths, basic shapes, groups, transforms, `<use>`, symbols, CSS rules and the fill rule are read; text and embedded pictures are reported and left out.
+- **Settings → Import → Placement of imported files**: **Center imported file on bed** (the default) or **Respect imported file origin**, for DXF, SVG, Gerber, Ruida `.rd` files and pictures. DXF, Gerber and `.rd` files used to keep the coordinates of the file; choose **Respect imported file origin** for that, for example for several Gerber layers of one board.
+- Layer list: an eye button at the left of each row shows or hides the layer on the work area, and the layers of the selected shapes are marked with a tint, a teal bar and the number of selected objects. With nothing selected, the active layer is marked. The **Speed**, **Power** and **Passes** columns are narrower, so layer names have more room.
+- Line numbers in the **G-code** and **Ruida job** views of the G-code preview. The line of the current step gets a teal bar and stays in view; in the Ruida view it is the command made from that G-code line.
+- The Text maker shows a live preview of the text in the chosen font, with its size in millimetres. It uses the same outlines as **Add text**; before you type, it shows the font name in that font.
+
+### Changed
+- Generated G-code no longer repeats `M5` (laser off) between paths and leaves out travel moves to where the head already is. A fill engraving job has one line less per scan line, about 20% fewer lines; the moves and the laser power are the same as before.
+- Every new layer starts at 100 % power (it was 20 %), whether it is drawn or added by an import; a Ruida layer keeps the power stored in the file. SVG transparency scales from that, so 50 % opacity gives 50 % power, and a picture burns from 0 % for white to 100 % for black.
+- The help texts are no longer printed in boxes. In Settings, the Layers panel and the DXF units, Gerber and network dialogs they open as a tooltip when the pointer rests 1.3 seconds on the label, heading or button they belong to, like the tooltips of OrcaSlicer. Button tooltips use the same box and delay.
+
+### Fixed
+- Rotation turned the opposite way to the arrows. A positive angle now turns the selection to the right (clockwise) and a negative angle to the left, Enter in the angle field rotates the selection, and the two large buttons show **90°** with a left-turn and a right-turn arrow that match the way they turn.
+- With **Current head position**, unticking **Out** for a layer moved the start point of the job, because the origin was measured from the output layers only. It is now measured from all shapes, so the remaining layers burn in the same place.
+- The aspect-ratio lock did not apply to the corner handles on the drawing. With the lock on, dragging a corner keeps the proportions; the side handles still stretch one axis.
+- With a Ruida controller, importing a file, **New** and **Open project** stopped with "Cannot create property 'fitted' on string 'gcode'" after the **G-code** or **Ruida job** tab of the preview was clicked.
+
 ## [1.2.0] - 2026-12-13
 
 ### Added
@@ -21,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The **Picture** bar sets the mode (grayscale, threshold, or an ordered, Floyd-Steinberg, Atkinson, Jarvis or Stucki dither), brightness, contrast, gamma, threshold and invert. The editor shows the result.
   - New layer mode **Image engraving** with speed, min and max power, line interval (with its DPI), scan direction, bidirectional and overscan. In grayscale the power of each dot follows its shade.
   - Pictures are saved in the project file.
-- **Ruida controllers (experimental)**, requested in [issue #1](https://github.com/CICHR/Laserca-OrcaSlicer_Plugin/issues/1). Tested on an RDLC320 over USB. LAN, saved `.rd` files and other controllers have not been tested on real hardware, so start with low power on a scrap piece and stay at the machine.
+- **Ruida controllers (experimental)**. Tested on an RDLC320 over USB. LAN, saved `.rd` files and other controllers have not been tested on real hardware, so start with low power on a scrap piece and stay at the machine.
   - **Settings → Controller → Controller type: Ruida (experimental)** converts the generated G-code into a Ruida RD job and sends it over USB or LAN. **Save .rd** writes the job for the USB stick of the controller.
   - **Start from: Machine 0,0** runs the job where the editor shows it, and **Current head position** puts the chosen **Object origin** at the head. Ruida controllers run every job from the head, so Laserca reads the head position before sending and measures the job from it. A job that would reach outside the bed is not sent.
   - Jog in X and Y, **Home X/Y**, reading the head position (**◆**), Pause, Resume and Stop.

@@ -7,7 +7,7 @@ if(start<0||end<0)throw Error('DXF parser not found in installed page');
 let counter=0;
 const scope={
   uid:()=>String(++counter),
-  defaultLayer:(name,color)=>({name,color,visible:true,output:true,speed:1000,power:20,order:0}),
+  defaultLayer:(name,color)=>({name,color,visible:true,output:true,speed:1000,power:100,order:0}),
   aciColor:n=>({1:'#ff0000',2:'#ffff00',3:'#00ff00',7:'#ffffff'})[n]||'#ffffff',
   trueColor:n=>'#'+(n&0xffffff).toString(16).padStart(6,'0'),
   colorToRgbHex:s=>s.toLowerCase(),

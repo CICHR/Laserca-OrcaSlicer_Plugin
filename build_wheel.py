@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src" / "laserca"
-VERSION = (ROOT / "VERSION.txt").read_text(encoding="utf-8").strip() or "1.2.0"
+VERSION = (ROOT / "VERSION.txt").read_text(encoding="utf-8").strip() or "1.2.1"
 DIST = ROOT / "dist"
 BUILD = ROOT / "build"
 

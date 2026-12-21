@@ -166,6 +166,23 @@ class PageHandlerTests(unittest.TestCase):
             time.sleep(0.01)
         self.fail(f'{command} was not posted: {self.page.posted}')
 
+    def test_text_preview_answers_with_its_number(self):
+        segs = [[0.0, 0.0, 5.0, 0.0], [5.0, 0.0, 5.0, 10.0]]
+        with patch.object(plugin, '_windows_text_outline', return_value=segs) as outline:
+            self.page.on_message({'command': 'text_preview', 'seq': 7, 'text': 'Ab', 'font': 'DejaVu Sans', 'heightMm': 12, 'sample': False})
+            msg = self.wait_for('text_preview_result')
+        outline.assert_called_once_with('Ab', 'DejaVu Sans', 12)
+        self.assertEqual((msg['ok'], msg['seq'], msg['sample'], msg['segments']), (True, 7, False, segs))
+        failure = RuntimeError('The selected text produced no outline geometry.')
+        with patch.object(plugin, '_windows_text_outline', side_effect=failure):
+            self.page.on_message({'command': 'text_preview', 'seq': 8, 'text': '?', 'font': 'X', 'sample': True})
+            deadline = time.time() + 5
+            while time.time() < deadline and self.wait_for('text_preview_result')['seq'] != 8:
+                time.sleep(0.01)
+        msg = self.wait_for('text_preview_result')
+        self.assertEqual((msg['ok'], msg['seq'], msg['sample'], msg['segments']), (False, 8, True, []))
+        self.assertEqual(msg['message'], str(failure))
+
     def test_open_dxf_delivers_file_without_blocking_caller(self):
         dxf = self.dir / 'part.dxf'
         dxf.write_bytes(b'0\nEOF\n')
@@ -224,11 +241,13 @@ class PageHandlerTests(unittest.TestCase):
             self.page.on_message({'command': 'save_gcode_to_path', 'path': 'out', 'text': 'M5\n'})
         self.assertEqual((self.dir / 'out.gcode').read_text(encoding='utf-8'), 'M5\n')
 
-    def test_import_recognises_dxf_and_gerber(self):
+    def test_import_recognises_dxf_svg_and_gerber(self):
         files = {
             'part.dxf': ('0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n', 'file_dxf'),
             'top.GTL': ('%FSLAX46Y46*%\n%MOMM*%\nM02*\n', 'file_gerber'),
             'drawing.txt': ('  0\nSECTION\n  2\nHEADER\n0\nEOF\n', 'file_dxf'),
+            'logo.svg': ('<svg xmlns="http://www.w3.org/2000/svg"/>', 'file_svg'),
+            'export.xml': ('<?xml version="1.0"?>\n<svg width="1mm"></svg>', 'file_svg'),
             'mask.out': ('G04 mask*\n%FSLAX46Y46*%\n%ADD10C,1*%\nD10*\nX0Y0D03*\nM02*\n', 'file_gerber'),
         }
         for name, (text, command) in files.items():
@@ -238,7 +257,7 @@ class PageHandlerTests(unittest.TestCase):
         (self.dir / 'notes.txt').write_text('hello\n', encoding='utf-8')
         self.page.on_message({'command': 'open_import_path', 'path': str(self.dir / 'notes.txt')})
         self.assertEqual(self.page.posted[-1]['command'], 'error')
-        self.assertIn('not a DXF drawing, a Gerber file, a Ruida job (.rd) or a picture', self.page.posted[-1]['message'])
+        self.assertIn('not a DXF or SVG drawing, a Gerber file, a Ruida job (.rd) or a picture', self.page.posted[-1]['message'])
 
     def test_import_delivers_pictures(self):
         png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgAB4iG8MwAAAABJRU5ErkJggg==')

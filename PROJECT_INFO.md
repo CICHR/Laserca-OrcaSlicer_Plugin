@@ -3,7 +3,7 @@
 # Project information
 
 - Name: Laserca
-- Version: 1.2.0
+- Version: 1.2.1
 - Author: CICHR
 - License: GNU Affero General Public License v3.0 (AGPL-3.0-only)
 - Type: OrcaSlicer laser workflow plugin

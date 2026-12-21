@@ -6,7 +6,7 @@
 
 1. Start OrcaSlicer.
 2. Open **File → Plugins → Install local plugin**.
-3. Select `dist/Laserca-1.2.0-py3-none-any.whl`.
+3. Select `dist/Laserca-1.2.1-py3-none-any.whl`.
 4. Restart OrcaSlicer.
 5. Open the **Laser** tab.
 6. Select the printer you want in OrcaSlicer **Prepare**. Laserca automatically uses the same machine and its connection data.
@@ -71,9 +71,17 @@ Select a spline to edit it: drag points, drag the two handles of the selected po
 
 G-code is always generated from the flattened curve (0.05 mm chord deviation), so any controller that understands `G1` can run it.
 
+## Import placement
+
+**Settings → Import → Placement of imported files** decides where an import lands: **Center imported file on bed** (the default) or **Respect imported file origin**, which keeps the coordinates of the file. It applies to DXF, SVG, Gerber, Ruida `.rd` files and pictures. Keep the file origin when several files must line up, for example the Gerber layers of one board.
+
 ## DXF import
 
 Text and binary DXF files from AutoCAD R12 up to 2018 are read. Lines, polylines, arcs, circles, ellipses, `SPLINE` curves, blocks (`INSERT`, nested, scaled, rotated, mirrored or in arrays) and hatch boundaries are imported; each block becomes a group. A file without a unit in its header (`$INSUNITS`) opens the **DXF units** dialog, which shows the size for millimetres, centimetres, inches, pixels and points. Splines are converted to XY segments with a 0.05 mm chord-deviation limit; a spline that contains only fit points is approximated and a warning is shown. Invalid splines are skipped with a warning. Each import adds the drawing to the current job, so several DXF and Gerber files can be cut in one job; only **New** and **Open project** start a different job. A DXF without usable geometry changes nothing. Always check the imported geometry and the generated G-code before running a laser.
+
+## SVG import
+
+**Import** reads SVG drawings. Filled shapes go to **Fill engraving** layers and strokes to **Cut / vector** layers, one layer per colour; transparency lowers the layer power in proportion. Paths, rectangles, circles, ellipses, lines, polylines and polygons are read with groups, transforms, `<use>`, symbols, nested `<svg>`, CSS rules (tag, class, id), `style` attributes and the fill rule. Curves are flattened with a 0.02 mm deviation limit. A file without a physical size is read at 96 px per inch. Text and embedded pictures are skipped with a warning, and gradients are read as one average colour. Each import is one group.
 
 ## Gerber import
 
@@ -81,7 +89,7 @@ Text and binary DXF files from AutoCAD R12 up to 2018 are read. Lines, polylines
 
 ## Ruida .rd import
 
-**Import** also reads Ruida job files (`.rd`) from RDWorks (**Save to UFile**), LightBurn (**Save RD File**) and Laserca (**Save .rd**). The scramble key is found from the file. Cuts become paths on layers with the speed, power and air assist of the file; curves come back as short lines and engraving as scan lines on a **Cut / vector** layer. Positions are read for the **Machine home corner** in **Settings → Controller**. A job that does not fit on the work area at its file position, for example one made to start from the head, is put in the bottom-left corner. RDWorks projects (`.rld`) cannot be read.
+**Import** also reads Ruida job files (`.rd`) from RDWorks (**Save to UFile**), LightBurn (**Save RD File**) and Laserca (**Save .rd**). The scramble key is found from the file. Cuts become paths on layers with the speed, power and air assist of the file; curves come back as short lines and engraving as scan lines on a **Cut / vector** layer. Positions are read for the **Machine home corner** in **Settings → Controller**. With **Respect imported file origin**, a job that does not fit on the work area at its file position, for example one made to start from the head, is put in the bottom-left corner. RDWorks projects (`.rld`) cannot be read.
 
 ## Picture engraving
 

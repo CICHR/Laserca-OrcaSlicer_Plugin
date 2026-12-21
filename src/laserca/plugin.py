@@ -68,7 +68,7 @@ for _encoding in ("utf_8_sig", "idna", *(f"cp{page}" for page in range(1250, 125
 import orca
 
 
-LASERCA_VERSION = "1.2.0"
+LASERCA_VERSION = "1.2.1"
 PAGE = ""
 I18N = {}
 
@@ -1818,22 +1818,26 @@ GERBER_SUFFIXES = frozenset(pattern[1:] for pattern in GERBER_PATTERNS.split(";"
 IMAGE_MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".bmp": "image/bmp", ".gif": "image/gif",
               ".webp": "image/webp"}
 IMAGE_PATTERNS = ";".join("*" + suffix for suffix in IMAGE_MIME)
-IMPORT_PATTERNS = "*.dxf;*.rd;" + IMAGE_PATTERNS + ";" + GERBER_PATTERNS
+IMPORT_PATTERNS = "*.dxf;*.svg;*.rd;" + IMAGE_PATTERNS + ";" + GERBER_PATTERNS
 
 
 def _import_kind(file: Path, text: str) -> str:
-    """'dxf' or 'gerber' for a file chosen with Import, by extension first and content second."""
+    """'dxf', 'svg' or 'gerber' for a file chosen with Import, by extension first and content second."""
     suffix = file.suffix.lower()
     if suffix == ".dxf":
         return "dxf"
+    if suffix == ".svg":
+        return "svg"
     if suffix in GERBER_SUFFIXES:
         return "gerber"
     head = text[:8000]
+    if re.search(r"<svg[\s>]", head, re.IGNORECASE):
+        return "svg"
     if re.search(r"%(?:FS|MO|AD|LP)|\bD0?[123]\*", head):
         return "gerber"
     if re.match(r"\s*0\s*\r?\n\s*(?:SECTION|\$)", head) or re.search(r"\n\s*ENTITIES\s*\r?\n", head):
         return "dxf"
-    raise ValueError(f"{file.name} is not a DXF drawing, a Gerber file, a Ruida job (.rd) or a picture.")
+    raise ValueError(f"{file.name} is not a DXF or SVG drawing, a Gerber file, a Ruida job (.rd) or a picture.")
 
 
 RUIDA_PORT = 50200
@@ -1914,9 +1918,11 @@ def _ruida_magic(value: object) -> int:
     return magic
 
 
-def _gcode_moves(text: str, s_max: float, relative: bool = False) -> list[tuple[bool, float, float, float, float]]:
+def _gcode_moves(text: str, s_max: float, relative: bool = False,
+                 lines: list[int] | None = None) -> list[tuple[bool, float, float, float, float]]:
     """XY moves of a G-code program as (cut, x, y, speed mm/s, power %), in millimetres. With relative=True the
-    program must use G91 and the positions are measured from where it starts (the head position)."""
+    program must use G91 and the positions are measured from where it starts (the head position).
+    When lines is given, the G-code line number of every move is appended to it."""
     s_max = float(s_max) if float(s_max or 0) > 0 else 255.0
     absolute, scale, motion = True, 1.0, 0
     x = y = 0.0
@@ -1989,6 +1995,8 @@ def _gcode_moves(text: str, s_max: float, relative: bool = False) -> list[tuple[
                 a = a0 + sweep * i / count
                 moves.append((cut, cx + radius * math.cos(a), cy + radius * math.sin(a), speed, power))
         moves.append((cut, tx, ty, speed, power))
+        if lines is not None:
+            lines.extend([number] * (len(moves) - len(lines)))
         x, y = tx, ty
     return moves
 
@@ -2086,13 +2094,22 @@ def _ruida_job(moves: list[tuple[bool, float, float, float, float]], bounds: dic
     return RuidaJob(job, (lo_x, lo_y), (hi_x, hi_y), relative)
 
 
-def _ruida_job_from_gcode(gcode: str, options: dict, head: tuple[int, int] = (0, 0)) -> RuidaJob:
+def _ruida_job_from_gcode(gcode: str, options: dict, head: tuple[int, int] = (0, 0),
+                          sources: list[int] | None = None) -> RuidaJob:
     """Ruida job for the G-code. For Start from: Machine 0,0, head is the head position in controller
-    coordinates; the default, the home corner, is what a saved .rd file and the preview assume."""
+    coordinates; the default, the home corner, is what a saved .rd file and the preview assume.
+    When sources is given, it gets one entry per job command: the G-code line of a move, 0 for other commands."""
     bounds = options.get("bounds") if isinstance(options.get("bounds"), dict) else {}
     relative = options.get("startFrom") == "current"
-    return _ruida_job(_gcode_moves(gcode, options.get("sMax", 255), relative), bounds,
-                      str(options.get("homeCorner", RUIDA_HOME_CORNERS[0])), relative, head)
+    lines: list[int] = []
+    moves = _gcode_moves(gcode, options.get("sMax", 255), relative, lines)
+    job = _ruida_job(moves, bounds, str(options.get("homeCorner", RUIDA_HOME_CORNERS[0])), relative, head)
+    if sources is not None:
+        # The move commands follow the moves in order, from the travel before the first cut (see _ruida_job).
+        start = max(next(i for i, move in enumerate(moves) if move[0]) - 1, 0)
+        move_lines = iter(lines[start:])
+        sources.extend(next(move_lines) if command[0] in (0x88, 0xA8) else 0 for command in job.commands)
+    return job
 
 
 def _ruida_read_head(ask) -> tuple[int, int]:
@@ -2781,13 +2798,15 @@ class LaserPage(orca.pages.PagesPluginCapabilityBase):
             self._last_project = str(file)
         elif kind == "gcode":
             self._last_gcode = str(file)
-        self._post({"dxf": "file_dxf", "project": "file_project", "gcode": "file_gcode", "gerber": "file_gerber"}[kind],
+        self._post({"dxf": "file_dxf", "svg": "file_svg", "project": "file_project", "gcode": "file_gcode",
+                    "gerber": "file_gerber"}[kind],
                    name=file.name, path=str(file), text=text)
 
     def _open_with_dialog(self, kind: str) -> None:
         title, parts, extension = {
             "import": (_tr("Import"),
                        [(_tr("All supported files"), IMPORT_PATTERNS), (_tr("DXF drawing (*.dxf)"), "*.dxf"),
+                        (_tr("SVG drawing (*.svg)"), "*.svg"),
                         ("Gerber (RS-274X)", GERBER_PATTERNS), (_tr("Ruida job (*.rd)"), "*.rd"),
                         (_tr("Picture") + f" ({IMAGE_PATTERNS})", IMAGE_PATTERNS),
                         (_tr("All files"), "*.*")], ""),
@@ -3470,6 +3489,17 @@ class LaserPage(orca.pages.PagesPluginCapabilityBase):
                     self._post("text_outline_result", ok=False, message=str(exc), segments=[])
                 return
 
+            if command == "text_preview":
+                # Same outline as text_outline, for the live preview in the Text maker; seq lets the page drop old answers.
+                seq = msg.get("seq", 0)
+                sample = bool(msg.get("sample", False))
+                try:
+                    segments = _windows_text_outline(str(msg.get("text", "")), str(msg.get("font", "Segoe UI")), msg.get("heightMm", 30))
+                    self._post("text_preview_result", ok=True, seq=seq, sample=sample, segments=segments)
+                except Exception as exc:
+                    self._post("text_preview_result", ok=False, seq=seq, sample=sample, message=str(exc), segments=[])
+                return
+
             if command == "test_pattern_text":
                 try:
                     font = str(msg.get("font", "Segoe UI"))
@@ -3639,11 +3669,13 @@ class LaserPage(orca.pages.PagesPluginCapabilityBase):
 
             if command == "ruida_preview":
                 ruida = msg.get("ruida") if isinstance(msg.get("ruida"), dict) else {}
+                sources: list[int] = []
                 try:
-                    lines = _ruida_describe(_ruida_job_from_gcode(str(msg.get("gcode", "")), ruida), ruida)
+                    lines = _ruida_describe(_ruida_job_from_gcode(str(msg.get("gcode", "")), ruida, sources=sources), ruida)
                 except RuidaError as exc:
                     lines = [f"; {exc}"]
-                self._post("ruida_preview", lines=lines)
+                # sources: the G-code line of each listed command, so the page can mark the current one
+                self._post("ruida_preview", lines=lines, sources=sources[:RUIDA_LISTING_LIMIT])
                 return
 
             if self._serial_protocol == "ruida" and command in ("serial_send", "serial_sequence"):

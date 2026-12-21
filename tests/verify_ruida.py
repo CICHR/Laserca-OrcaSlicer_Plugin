@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import importlib.util
 import math
+import re
 import socket
 import struct
 import sys
@@ -560,6 +561,21 @@ class UsbTests(unittest.TestCase):
         self.page.on_message({'command': 'ruida_preview', 'gcode': 'G91\nM3 S10\nG1 X5\n', 'ruida': self.ruida})
         self.assertTrue(self.page.posted[-1]['lines'][0].startswith('; '))
 
+    def test_preview_gives_the_gcode_line_of_each_command(self):
+        # The page marks the Ruida line of the preview step, so every move command carries its G-code line.
+        self.page.on_message({'command': 'ruida_preview', 'gcode': GCODE, 'ruida': self.ruida})
+        sources = self.wait_for('ruida_preview')['sources']
+        job = plugin._ruida_job_from_gcode(GCODE, self.ruida).commands
+        self.assertEqual(len(sources), len(job))
+        moves = [line for command, line in zip(job, sources) if command[0] in (0x88, 0xA8)]
+        self.assertEqual(moves, [5, 6, 7, 8])  # the travel to the first cut, then the three cuts
+        self.assertTrue(all(line == 0 for command, line in zip(job, sources) if command[0] not in (0x88, 0xA8)))
+
+        arc: list[int] = []
+        plugin._ruida_job_from_gcode('G0 X10 Y0\nM3 S255\nG3 X0 Y10 I-10 J0 F600\n', self.ruida, sources=arc)
+        self.assertEqual(sorted(set(arc) - {0}), [1, 3])
+        self.assertGreater(arc.count(3), 1)  # an arc is sent as many short moves, all from line 3
+
     def test_job_from_the_current_head_position(self):
         # Laserca G-code for Start from: Current head position, object origin at the head.
         relative = 'G91 ; relative\nG0 X5 Y5\nM4 S128\nG1 X10 F600\nG1 Y10\nM5\nG0 X-15 Y-15\nG90\n'
@@ -834,6 +850,18 @@ class RdImportTests(unittest.TestCase):
         page.on_message({'command': 'open_rd', 'name': 'notes.rd', 'data': base64.b64encode(b'plain text' * 9).decode()})
         self.assertIn('not a Ruida job', page.posted[-1]['message'])
         self.assertIn('*.rd', plugin.IMPORT_PATTERNS)
+
+
+class EditorStateTests(unittest.TestCase):
+    def test_no_state_object_is_replaced_by_text_or_a_number(self):
+        # In 1.2.0 the preview tabs stored 'gcode' or 'ruida' in state.gcodeView, which holds the zoom of the preview.
+        # After that every import stopped with "Cannot create property 'fitted' on string 'gcode'".
+        page = MODULE.with_name('page.html').read_text(encoding='utf-8')
+        plain = set(re.findall(r'''state\.(\w+)=(?!=)['"`\d]''', page))
+        objects = set(re.findall(r'state\.(\w+)\.\w+[-+*]?=(?!=)', page))
+        self.assertIn('gcodeView', objects)
+        self.assertIn('previewTab', plain)
+        self.assertEqual(plain & objects, set())
 
 
 if __name__ == '__main__':

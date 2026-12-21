@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <strong>Version 1.2.0</strong> · Windows · Linux · macOS · Author: <strong>CICHR</strong> · AGPL-3.0-only
+  <strong>Version 1.2.1</strong> · Windows · Linux · macOS · Author: <strong>CICHR</strong> · AGPL-3.0-only
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@ The complete workflow can be done in one place:
 1. Select the printer in OrcaSlicer Prepare.
 2. Open the **Laser** tab.
 3. Select or create the required laser module/head.
-4. Import DXF, Gerber or Ruida `.rd` geometry or a picture, draw shapes, create text, or create a speed/power test pattern.
+4. Import DXF, SVG, Gerber or Ruida `.rd` geometry or a picture, draw shapes, create text, or create a speed/power test pattern.
 5. Position and transform objects on the bed.
 6. Assign objects to color layers.
 7. Configure speed, min/max power, passes and cut/engrave mode for each layer.
@@ -63,6 +63,8 @@ The complete workflow can be done in one place:
 - Built-in line, rectangle and ellipse tools.
 - Editable **splines**: through points with handles, or control points with weights and degree.
 - DXF `SPLINE` import (degree, knots, control points, weights); imported splines stay editable.
+- **SVG import**: filled shapes go to fill engraving layers and strokes to line layers, one layer per colour; transparency lowers the layer power.
+- Imports are centered on the bed or keep the coordinates of the file (**Settings → Import**).
 - **Gerber (RS-274X) import** for any Gerber image (copper, solder mask, paste stencil, legend, outline or artwork), filled as drawn, inverted inside a frame, or as lines; for example to expose photoresist.
 - **Ruida `.rd` import**: the cuts of a job file from RDWorks, LightBurn or Laserca come back as paths, with the speed and power of each layer.
 - **Picture engraving**: PNG, JPG, BMP, GIF and WebP pictures burned in grayscale, with the power following the shade, or as a dither (threshold, ordered, Floyd-Steinberg, Atkinson, Jarvis, Stucki), with brightness, contrast, gamma and invert.
@@ -75,7 +77,7 @@ The complete workflow can be done in one place:
 - **Copy pattern**: repeat the selection in a grid, along a line or around a point.
 - Direct object dragging, resizing and rotation handles.
 - **Undo and redo** with Ctrl+Z and Ctrl+Y.
-- Color-based Cuts / Layers workflow.
+- Color-based Cuts / Layers workflow; the layers of the selected shapes are marked in the layer list.
 - Cut/vector, line engraving and fill engraving modes.
 - Fill direction (X, Y or any angle), one-direction or bidirectional fill, overscan and crosshatch; overcut for closed cuts; air assist per layer.
 - Min and Max laser power for every laser-on layer mode.
@@ -117,7 +119,7 @@ By using this software, you acknowledge and agree that you are solely responsibl
 Download the wheel from `dist` or from the release assets:
 
 ```text
-Laserca-1.2.0-py3-none-any.whl
+Laserca-1.2.1-py3-none-any.whl
 ```
 
 In OrcaSlicer open:
@@ -250,6 +252,8 @@ Material/process presets are associated with the laser-module identity rather th
 
 The editor displays the Orca bed, machine-zero marker, laser reach information, geometry and job origin.
 
+Explanations appear as tooltips, as in OrcaSlicer: rest the pointer on a button, a setting or a heading for 1.3 seconds and a box with its help opens next to the pointer. Some tooltips show live values, for example the reachable laser area on **Laser offset X/Y from nozzle**, the effective limits on **Machine motion** and the size of the file in the **DXF units** and **Import Gerber** dialogs.
+
 ### Undo and redo
 
 **Ctrl+Z** undoes the last change of the drawing and **Ctrl+Y** (or **Ctrl+Shift+Z**) redoes it; on macOS use Cmd. **Undo** and **Redo** are also in the menu that opens on a right click on the work area. Every change of objects, layers and layer settings is one step: drawing, moving, resizing, rotating, deleting, imports, copy patterns, groups. Up to 100 steps are kept; in very large jobs fewer. Opening a project or **New** starts a new history. While a text field has the focus, Ctrl+Z undoes typing in that field instead.
@@ -262,7 +266,7 @@ The transform box has handles at the corners and at the middle of each side:
 
 - drag the selected geometry itself to move it,
 - drag a side handle to resize on one axis,
-- drag a corner handle to resize on both axes,
+- drag a corner handle to resize on both axes; with the aspect-ratio lock on, the proportions stay the same,
 - double-click a handle to switch the transform handles between resize and rotation mode,
 - drag a rotation-mode handle to rotate the selection.
 
@@ -305,9 +309,9 @@ The object inspector also provides numerical controls for:
 - Y position,
 - width and height in mm,
 - X/Y scale,
-- aspect-ratio lock,
-- exact rotation,
-- ±90° rotation,
+- aspect-ratio lock, for the size fields and for the corner handles (the side handles always stretch one axis),
+- exact rotation: a positive angle turns the selection to the right (clockwise), a negative angle to the left; press Enter or the small rotate button,
+- 90° rotation to the left or to the right,
 - horizontal and vertical mirror,
 - duplicate,
 - center on bed,
@@ -378,9 +382,9 @@ To close a drawing made of loose lines, such as a DXF: select it, choose **Edit 
 
 After **Break here** or **Break apart** the paths are open, so they cannot be filled until they are joined again; select their points and press **Join** with the default **Gap** to put the separated points back together, or press **Close path**. Editing the points of a spline turns it into its straight lines. Ctrl+Z undoes every change. These tools leave pictures alone.
 
-### Import: DXF, Gerber, Ruida .rd and pictures
+### Import: DXF, SVG, Gerber, Ruida .rd and pictures
 
-One **Import** button opens all four kinds of file. The file dialog shows all supported files at first (DXF, Gerber, `.rd` and pictures); the filter list also has DXF only, Gerber only, Ruida job only, Picture only and All files. Laserca recognises a DXF or Gerber file by its extension, or by its content when the extension is unusual. A Ruida job needs the `.rd` extension, and a picture one of `.png`, `.jpg`, `.jpeg`, `.bmp`, `.gif` and `.webp`.
+One **Import** button opens all five kinds of file. The file dialog shows all supported files at first (DXF, SVG, Gerber, `.rd` and pictures); the filter list also has DXF only, SVG only, Gerber only, Ruida job only, Picture only and All files. Laserca recognises a DXF, SVG or Gerber file by its extension, or by its content when the extension is unusual. A Ruida job needs the `.rd` extension, and a picture one of `.png`, `.jpg`, `.jpeg`, `.bmp`, `.gif` and `.webp`.
 
 ### DXF import
 
@@ -395,7 +399,20 @@ Use **Import** with a `.dxf` file to bring vector geometry into the editor. Lase
 
 Curves are converted to line segments with a 0.05 mm limit for the deviation. A DXF without usable geometry changes nothing.
 
-**Several files in one job.** An import adds the drawing to the current job; nothing already in the editor is removed. Objects on a DXF layer whose name is already in the job go to that layer and use its settings; other DXF layers are added as new layers. Every import keeps the coordinates of its file, so curves from several files that belong on top of each other line up exactly. The imported objects are selected afterwards, in case you want to move them. Only **New** and **Open project** start over with a different job.
+**Several files in one job.** An import adds the drawing to the current job; nothing already in the editor is removed. Objects on a DXF layer whose name is already in the job go to that layer and use its settings; other DXF layers are added as new layers. Every new layer starts at 100 % power, whether you draw it or an import adds it (a Ruida layer keeps the power stored in the file); set the power of each layer for your material before you burn. Where an import lands is set in **Settings → Import → Placement of imported files**: **Center imported file on bed** (the default) puts each import in the middle of the bed, and **Respect imported file origin** keeps the coordinates of the file, so curves from several files that belong on top of each other line up exactly. The setting applies to DXF, SVG, Gerber, Ruida `.rd` files and pictures. The imported objects are selected afterwards, in case you want to move them. Only **New** and **Open project** start over with a different job.
+
+### SVG import
+
+**Import** reads SVG drawings (`.svg`).
+
+- Filled shapes go to **Fill engraving** layers and strokes to **Cut / vector** layers. A shape with a fill and an outline in another colour gives both; an outline in the colour of the fill is left out.
+- Each colour gets its own layer, named after the file, the kind and the colour, for example `logo fill #231F20`. Transparency (`opacity`, `fill-opacity`, `stroke-opacity` or a colour with alpha) lowers the power of the layer in proportion: an opaque fill gets 100 % power, a fill at 50 % opacity gets 50 %.
+- Paths, rectangles (also with rounded corners), circles, ellipses, lines, polylines and polygons are read, with groups, transforms, `<use>`, symbols, nested `<svg>` elements, CSS rules for tags, classes and ids, `style` attributes and inherited colours. The fill rule (`nonzero` or `evenodd`) decides where a shape has holes. Overlapping shapes on one layer are filled once.
+- Curves and arcs become short lines with a 0.02 mm limit for the deviation.
+- Sizes in mm, cm, in, pt or pc are used as they are. A file without a physical size is read at 96 px per inch, the CSS standard; scale it afterwards if your program uses another value.
+- Text and embedded pictures are not imported; convert text to paths in the drawing program first. Clipping paths and masks are ignored, so clipped shapes come in whole. A gradient fill is read as the average colour of its stops. The console lists what was left out.
+
+The import is one group; **Ungroup** splits it into single shapes (see [Groups](#groups)).
 
 ### Gerber import
 
@@ -413,7 +430,7 @@ Which fill mode you need depends on the process. Negative-working resist and fil
 
 **Mirror horizontally** flips the image for exposure through a film or from the back side. The fill line interval is the distance between scan lines (0.1 mm by default). Overlapping pads, traces and regions are filled once, and clear-polarity shapes cut holes in what was drawn before them, the same way a Gerber viewer shows the file. Negative images (`%IPNEG%`) are inverted automatically.
 
-The image goes onto a new layer of its own as one group; **Ungroup** splits it into single pads, traces and regions (see [Groups](#groups)). Set speed and power for your material and resist before you start. The image keeps the coordinates of the file, so several layers of one board (copper, mask, outline) line up exactly. If they lie outside the work area, a warning says so; select the layers of the board together and move them onto the bed. Aperture blocks (`AB`) and deprecated image commands such as `IR` and `OF` are not supported; the dialog lists a warning when a file uses them. Check the result in the G-code preview before running the laser.
+The image goes onto a new layer of its own as one group; **Ungroup** splits it into single pads, traces and regions (see [Groups](#groups)). Set speed and power for your material and resist before you start. With **Respect imported file origin** in **Settings → Import**, the image keeps the coordinates of the file, so several layers of one board (copper, mask, outline) line up exactly. If they lie outside the work area, a warning says so; select the layers of the board together and move them onto the bed. With **Center imported file on bed**, each file is centered on its own, so layers of different sizes do not line up. Aperture blocks (`AB`) and deprecated image commands such as `IR` and `OF` are not supported; the dialog lists a warning when a file uses them. Check the result in the G-code preview before running the laser.
 
 ### Ruida .rd import
 
@@ -424,14 +441,14 @@ A job file holds laser moves, not the drawing they were made from:
 - Every cut becomes a path. Curves and text come back as the short straight lines the controller runs.
 - Engraving comes back as its scan lines, on a **Cut / vector** layer. Running it again burns the same lines, but more slowly than a fill layer and without overscan.
 - Each layer of the file becomes a Laserca layer with the speed, maximum and minimum power and air assist of the file. A file layer whose speed or power changes along the way is split into several layers (`layer 1.1`, `layer 1.2`). A layer keeps its colour from the file unless another layer already uses it.
-- Positions are read for the **Machine home corner** in **Settings → Controller** (top right unless you changed it). A job that fits on the work area there stays in place. A job made to start from the head position has no fixed place on the bed, so it goes to the bottom-left corner of the work area; move it where you need it.
+- Positions are read for the **Machine home corner** in **Settings → Controller** (top right unless you changed it). With **Respect imported file origin** (**Settings → Import**), a job that fits on the work area there stays in place, and a job made to start from the head position has no fixed place on the bed, so it goes to the bottom-left corner of the work area; move it where you need it. With **Center imported file on bed**, the job is centered on the bed.
 - All paths of one file form a group; **Ungroup** splits them. The import adds to the current job, like a DXF import.
 
 RDWorks project files (`.rld`) cannot be read, because their format is not published. Open the project in RDWorks and use **Save to UFile**, or export a DXF. A file with more than 300 000 laser moves, such as a large photo engraving, is refused because the editor would become too slow. The console shows the scramble key, the number of commands and moves, and any damage found in the file.
 
 ### Picture import and engraving
 
-**Import** reads pictures: PNG, JPG, BMP, GIF and WebP. A picture is placed in the middle of the work area at 0.1 mm per pixel (254 DPI), made smaller if it would not fit, on a new layer in the **Image engraving** mode named after the file (for example **Picture logo** for `logo.png`). Transparent parts count as white. A picture larger than 2500 pixels on its longest side is scaled down to 2500 pixels when it is imported.
+**Import** reads pictures: PNG, JPG, BMP, GIF and WebP. A picture is placed in the middle of the work area (in the bottom-left corner with **Respect imported file origin**) at 0.1 mm per pixel (254 DPI), made smaller if it would not fit, on a new layer in the **Image engraving** mode named after the file (for example **Picture logo** for `logo.png`), with power from 0 % for white to 100 % for black. Transparent parts count as white. A picture larger than 2500 pixels on its longest side is scaled down to 2500 pixels when it is imported.
 
 Move, scale, rotate, mirror, duplicate and copy-pattern a picture like any other object. When one picture is selected, the **Picture** bar above the editor sets how it is burned:
 
@@ -470,6 +487,8 @@ It reads the fonts installed on your system and lets you choose:
 - font family,
 - text height in millimetres.
 
+The preview under the fields shows your text in the chosen font while you type, with its size in millimetres. It is drawn from the same outlines that **Add text** puts on the work area, so what you see is what is cut. Before you type, the preview shows the name of the font in that font.
+
 ---
 
 ## Test Pattern generator
@@ -503,6 +522,10 @@ Columns vary power and rows vary speed. Each cell is created as real Laserca geo
 Layers are the process definition for geometry.
 
 Select one or more objects and click a color to assign them to a layer. Empty layers are removed automatically.
+
+The layer list marks every layer that holds part of the selection: the row is tinted with a teal bar on the left, and a line under the mode says how many selected objects are on it, for example **2 selected**. So you can see the color of a shape by clicking it. While shapes are selected only their layers are marked, and the palette rings their colors; with nothing selected the mark shows the active layer, which new drawings go to.
+
+The eye button at the left of each row, next to the color, shows or hides the layer on the work area. A hidden layer is dimmed in the list, its shapes cannot be picked, and it is still burned while **Out** is ticked.
 
 Each layer can configure:
 
@@ -682,6 +705,8 @@ The 3×3 origin selector can use:
 - middle-left / center / middle-right,
 - bottom-left / bottom-center / bottom-right.
 
+The origin point is measured from all shapes in the drawing, including those on hidden layers and on layers with **Out** unticked. Switching a layer off therefore does not move the rest of the job against the head.
+
 At the end of a job, Laserca returns to the start reference after switching the laser off.
 
 ---
@@ -777,10 +802,12 @@ It provides:
 - travel-path visibility toggle,
 - progressive timeline slider,
 - highlighted current movement,
-- highlighted G-code source line,
+- line numbers and a marked current line in the G-code text,
 - estimated time,
 - motion information,
 - Orca-style legend selector.
+
+The text beside the preview has line numbers. As the slider moves, the line of the current move gets a teal bar and a bold number, and the text scrolls to keep it in view. The bar above the text repeats the line number and the command.
 
 ### Actual Speed view
 
@@ -878,7 +905,7 @@ The USB port of a Ruida controller is an FTDI USB-serial chip. Windows needs the
 
 `M5`, `M3 S0`, `G17`, `G94`, comments and empty lines are skipped. Coordinates are bed coordinates, the same as in the editor and in the generated G-code. Each move waits until the previous move or homing has finished. Before anything is sent, Laserca checks every line: if one cannot be translated (a Z move, a line that switches the laser on, `G92`, `M106` or any other command) or an absolute move lies outside the bed, nothing is sent and the message names the line. A relative move that would leave the bed stops the command at that line.
 
-In the **G-code preview**, the **Ruida job** view lists the commands Laserca sends to the controller: what each one does and its bytes before scrambling. The **G-code** view shows the G-code the job is made from.
+In the **G-code preview**, the **Ruida job** view lists the commands Laserca sends to the controller: what each one does and its bytes before scrambling, one numbered line per command. The line made from the current G-code move is marked, so you can see which Ruida command a G-code line becomes. The **G-code** view shows the G-code the job is made from.
 
 Only one program can talk to the controller at a time, so close RDWorks and LightBurn first.
 
@@ -1058,7 +1085,7 @@ tests/
   *_runner.js            (run the editor code in Node.js)
 
 dist/
-  Laserca-1.2.0-py3-none-any.whl
+  Laserca-1.2.1-py3-none-any.whl
 ```
 
 `build/` is temporary output created by the wheel builder and is ignored by Git.
