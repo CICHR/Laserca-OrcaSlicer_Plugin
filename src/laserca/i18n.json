@@ -1574,13 +1574,14 @@
         "Import": "Import",
         "Camera background": "Camera background",
         "Camera background correction": "Camera background correction",
-        "Camera background: no image": "Camera background: no image",
+        "Camera background: no signal": "Camera background: no signal",
         "Camera background in the editor: address, fisheye correction, crop and capture interval.": "Camera background in the editor: address, fisheye correction, crop and capture interval.",
         "Perspective correction setup": "Perspective correction setup",
         "Reset points": "Reset points",
         "Capture interval [s]": "Capture interval [s]",
         "Fisheye": "Fisheye",
-        "Not connected.": "Not connected."
+        "Configure...": "Configure...",
+        "Enter the MJPEG stream address and press Connect. Use Fisheye to correct lens distortion, then Perspective correction setup to align the crop markers with the bed. Adjust the capture interval to control update rate.": "Enter the MJPEG stream address and press Connect. Use Fisheye to correct lens distortion, then Perspective correction setup to align the crop markers with the bed. Adjust the capture interval to control update rate."
       },
       "terms": {}
     },
