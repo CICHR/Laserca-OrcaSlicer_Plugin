@@ -141,8 +141,8 @@ canvas{display:block;width:100%;height:100%}.canvas-overlay{position:absolute;le
 .quickgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.quick-cell{position:relative;min-width:0}.quick-command{width:100%;height:52px;min-height:52px;padding:7px 25px 7px 7px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.quick-command.blank{color:var(--muted);font-weight:500}.quick-edit{position:absolute;right:4px;top:4px;width:20px;min-width:20px;height:20px;min-height:20px;padding:0;border-radius:50%;font-size:15px;line-height:18px;font-weight:800;background:var(--panel)!important}.quick-help{margin-top:6px;font-size:10px;color:var(--muted);line-height:1.35}.jog-options{display:grid;gap:7px;margin-bottom:9px}.jog-option-row{display:grid;grid-template-columns:92px repeat(3,1fr) 88px;gap:5px;align-items:center}.jog-option-row .jog-option-label{font-size:10px;font-weight:700;color:var(--fg)}.jog-option-row button{min-width:0;padding-left:5px;padding-right:5px}.jog-option-row input{width:88px;min-width:0}.jog-motion{display:grid;grid-template-columns:210px 62px;justify-content:start;gap:30px;align-items:center;padding-left:8px}.jog-xy{width:210px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.jog-z{display:grid;grid-template-rows:1fr 1fr;gap:10px}.jog-motion button{height:38px;padding:4px 6px;font-weight:750}.jog-chevron{font-size:16px;line-height:1;vertical-align:-1px}.camera-settings-grid{display:grid;grid-template-columns:1fr;gap:7px}.camera-settings-grid label{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center;font-size:10px}.camera-settings-grid input{width:100%}.camera-page{height:100%;min-height:0;display:grid;grid-template-rows:auto 1fr;background:var(--viewport-bg)}.camera-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-bottom:1px solid var(--border);background:var(--panel)}.camera-toolbar-actions{display:flex;align-items:center;gap:5px}.camera-grid{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 7px minmax(0,1fr);gap:0;padding:8px}.camera-splitter{width:7px;min-width:7px;cursor:col-resize;position:relative}.camera-splitter::after{content:'';position:absolute;top:0;bottom:0;left:3px;width:1px;background:var(--border-strong)}.camera-splitter:hover::after,.camera-splitter.dragging::after{width:3px;left:2px;background:var(--accent)}.camera-card{min-width:0;min-height:0;display:grid;grid-template-rows:auto 1fr;border:1px solid var(--border);border-radius:7px;overflow:hidden;background:#111}.camera-card-title{padding:6px 8px;background:var(--panel);color:var(--fg);font-size:11px;font-weight:750;border-bottom:1px solid var(--border)}.camera-view{position:relative;min-height:0;overflow:hidden;background:#111;display:flex;align-items:center;justify-content:center}.camera-view img{position:absolute;inset:0;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;border:0;background:#111;display:block}.camera-empty{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;color:#aaa;font-size:12px}.cam-bg-warn{position:absolute;top:10px;right:12px;z-index:30;display:none;align-items:center;gap:6px;padding:6px 12px;font-size:11px;font-weight:700;color:var(--fg);background:var(--glass);backdrop-filter:blur(8px);border:1px solid var(--warning);border-radius:999px;box-shadow:0 2px 10px var(--shadow);cursor:pointer}
 .cam-bg-warn.show{display:flex}
 .camcorr-modal{width:min(680px,94vw)!important}
-.camcorr-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center;margin-bottom:8px}
-.camcorr-row input{width:100%}
+.camcorr-row{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.camcorr-row #camCorrUrl{flex:1;min-width:0}
 .camcorr-row label{display:flex;gap:6px;align-items:center;font-size:11px;white-space:nowrap;margin:0}
 .camcorr-row input[type=number]{width:80px}
 .camcorr-actions{display:flex;align-items:center;gap:7px;margin-top:14px}
@@ -764,15 +764,15 @@ document.addEventListener('DOMContentLoaded',()=>{
 </div></div>
 <div id="camCorrShade" class="modalshade"><div class="modal camcorr-modal" role="dialog" aria-modal="true" aria-labelledby="camCorrTitle">
   <h2 id="camCorrTitle">Camera background correction</h2>
-  <div class="camcorr-row"><input id="camCorrUrl" type="text" placeholder="http://camera-1/stream"><button id="camCorrConnect">Connect</button><label>Capture interval [s] <input id="camCorrInterval" type="number" min="0.05" step="0.05" value="5"></label></div>
+  <div class="camcorr-row"><input id="camCorrUrl" type="text" placeholder="http://camera-1/stream"><button id="camCorrConnect">Connect</button><label>Capture interval [s] <input id="camCorrInterval" type="number" min="0.05" step="0.05" value="5"></label><button id="camCorrRot" class="mini-gear" title="Rotate corner assignment"><svg viewBox="0 0 24 24" style="width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round"><path d="M5 8V3L2 6l3 3"/><path d="M5 6h7a7 7 0 1 1-6.2 10.2"/></svg></button></div>
   <div id="camCorrView" class="camcorr-view"><canvas id="camCorrEdit" hidden></canvas><img id="camCorrLive" hidden style="width:100%;height:100%;object-fit:contain"><div id="camCorrEmpty" class="camera-empty">Not connected.</div></div>
   <div class="camcorr-tools">
     <label>Fisheye <input id="camCorrK" type="range" min="-0.3" max="0.5" step="0.001" value="0"><output id="camCorrKOut">0</output></label>
   </div>
   <div class="camcorr-actions">
     <button id="camCorrAdjust">Perspective correction setup</button>
-    <button id="camCorrDone" class="primary" hidden>Done</button>
     <button id="camCorrReset" hidden>Reset points</button>
+    <button id="camCorrDone" class="primary" hidden>Done</button>
     <button id="camCorrClose">Close</button>
   </div>
 </div></div>
@@ -3167,7 +3167,7 @@ function updateConnection(on,text){const was=state.connected;state.connected=on;
 
 const CAM_BG_VS='attribute vec2 aPosition;varying vec2 vCoord;void main(){vCoord=aPosition*0.5+0.5;gl_Position=vec4(aPosition,0.0,1.0);}';
 const CAM_BG_FS='precision highp float;uniform float uLensK;uniform mat3 uH;uniform float uCrop;uniform sampler2D uSampler;varying vec2 vCoord;void main(){vec3 hw=uH*vec3(vCoord,1.0);if(abs(hw.z)<1e-6){gl_FragColor=vec4(0.0,0.0,0.0,1.0);return;}vec2 q=hw.xy/hw.z;bool outside=any(lessThan(q,vec2(0.0)))||any(greaterThan(q,vec2(1.0)));if(uCrop>0.5&&outside){gl_FragColor=vec4(0.0,0.0,0.0,1.0);return;}vec2 p=q*2.0-1.0;float r2=dot(p,p);float den=max(abs(1.0+uLensK*r2),1e-4);vec2 uv=p/den*vec2(0.5,-0.5)+0.5;float S=1.0+uLensK*(uLensK>0.0?1.0:2.0);S=max(S,1e-4);uv=(uv-0.5)*S+0.5;if(any(lessThan(uv,vec2(0.0)))||any(greaterThan(uv,vec2(1.0)))){gl_FragColor=vec4(0.0,0.0,0.0,1.0);return;}gl_FragColor=texture2D(uSampler,uv);}';
-const CAM_BG_PT_MIN=-0.25,CAM_BG_PT_MAX=1.25;
+const CAM_BG_PT_MIN=-0.5,CAM_BG_PT_MAX=1.5;
 const IDENT=[1,0,0,0,1,0,0,0,1];
 const camBg={gl:null,prog:null,uni:null,buf:null,tex:null,img:null,seq:0,timer:0,lastOk:0,watchdog:0,live:false,edit:false,drag:-1,srcW:0,srcH:0,H:null,crop:[[0,1],[1,1],[1,0],[0,0]]};
 
@@ -3390,6 +3390,11 @@ $('camCorrConnect').onclick=()=>{
 $('camCorrAdjust').onclick=()=>camBgSetEdit(true);
 $('camCorrDone').onclick=()=>{camBgSaveCrop();camBgSetEdit(false);};
 $('camCorrReset').onclick=()=>{camBg.crop=[[0,1],[1,1],[1,0],[0,0]];camBgRecomputeH();camBgSaveCrop();camBgDraw();};
+$('camCorrRot').onclick=()=>{
+  const c=camBg.crop.map(p=>[p[0],p[1]]);
+  camBg.crop=[[c[1][0],c[1][1]],[c[2][0],c[2][1]],[c[3][0],c[3][1]],[c[0][0],c[0][1]]];
+  camBgRecomputeH();camBgSaveCrop();camBgEditDraw();camBgRequestFrame();
+};
 $('camCorrK').addEventListener('input',()=>{
   state.settings.camBgK=num($('camCorrK').value,0);
   $('camCorrKOut').textContent=state.settings.camBgK.toFixed(3);
