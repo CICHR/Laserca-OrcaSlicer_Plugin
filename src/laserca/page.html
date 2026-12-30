@@ -3368,6 +3368,7 @@ function camBgSync(){
   const prev=String(camBg.lastUrl||'');
   camBg.lastUrl=url;
   if(url!==prev){camBgDropFrame();camBgStop();}
+  camBgNormCrop();
   camBgArmTimer();
 }
 function camBgResume(){camBgArmTimer();}
