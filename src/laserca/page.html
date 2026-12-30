@@ -3167,9 +3167,9 @@ function updateConnection(on,text){const was=state.connected;state.connected=on;
 
 const CAM_BG_VS='attribute vec2 aPosition;varying vec2 vCoord;void main(){vCoord=aPosition*0.5+0.5;gl_Position=vec4(aPosition,0.0,1.0);}';
 const CAM_BG_FS='precision highp float;uniform float uLensK;uniform mat3 uH;uniform float uCrop;uniform sampler2D uSampler;varying vec2 vCoord;void main(){vec3 hw=uH*vec3(vCoord,1.0);if(abs(hw.z)<1e-6){gl_FragColor=vec4(0.0,0.0,0.0,1.0);return;}vec2 q=hw.xy/hw.z;bool outside=any(lessThan(q,vec2(0.0)))||any(greaterThan(q,vec2(1.0)));if(uCrop>0.5&&outside){gl_FragColor=vec4(0.0,0.0,0.0,1.0);return;}vec2 p=q*2.0-1.0;float r2=dot(p,p);float den=max(abs(1.0+uLensK*r2),1e-4);vec2 uv=p/den*vec2(0.5,-0.5)+0.5;float S=1.0+uLensK*(uLensK>0.0?1.0:2.0);S=max(S,1e-4);uv=(uv-0.5)*S+0.5;if(any(lessThan(uv,vec2(0.0)))||any(greaterThan(uv,vec2(1.0)))){gl_FragColor=vec4(0.0,0.0,0.0,1.0);return;}gl_FragColor=texture2D(uSampler,uv);}';
-const CAM_BG_PT_MIN=-0.5,CAM_BG_PT_MAX=1.5;
+const CAM_BG_PT_MIN=-1.0,CAM_BG_PT_MAX=3.0;
 const IDENT=[1,0,0,0,1,0,0,0,1];
-const camBg={gl:null,prog:null,uni:null,buf:null,tex:null,img:null,seq:0,timer:0,lastOk:0,watchdog:0,live:false,edit:false,drag:-1,srcW:0,srcH:0,H:null,crop:[[0,1],[1,1],[1,0],[0,0]]};
+const camBg={gl:null,prog:null,uni:null,buf:null,tex:null,img:null,seq:0,timer:0,lastOk:0,watchdog:0,live:false,edit:false,drag:-1,zoom:1,vx:0,vy:0,srcW:0,srcH:0,H:null,crop:[[0,1],[1,1],[1,0],[0,0]]};
 
 function camBgCompile(gl,type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return gl.getShaderParameter(s,gl.COMPILE_STATUS)?s:null;}
 function camBgInitGl(c){
@@ -3343,7 +3343,7 @@ function camBgSetEdit(on){
   $('camCorrDone').hidden=!camBg.edit;
   $('camCorrReset').hidden=!camBg.edit;
   $('camCorrConnect').hidden=camBg.edit||(camBg.live&&!!String(state.settings.camBgUrl||'').trim());
-  if(camBg.edit)camBgNormCrop();
+  if(camBg.edit){camBgNormCrop();camBg.zoom=1;camBg.vx=0;camBg.vy=0;}
   camBgDraw();
 }
 function camBgOpen(){
@@ -3430,6 +3430,18 @@ $('camBgWarnBtn').onclick=()=>camBgOpen();
     e.preventDefault();
   });
   c.addEventListener('pointermove',e=>{if(camBg.drag>=0)camBgEditMove(e,null);});
+  c.addEventListener('wheel',e=>{
+    if(!camBg.edit)return;
+    e.preventDefault();
+    const r=c.getBoundingClientRect(),fr=camBgFitRect(c);
+    const qx=(e.clientX-r.left-fr.x)/fr.w,qy=(e.clientY-r.top-fr.y)/fr.h;
+    const old=camBg.zoom;
+    const z=clamp(old*Math.pow(1.12,-clamp((e.deltaY*(e.deltaMode===1?40:e.deltaMode===2?800:1))/40,-1,1)),.5,2);
+    const dx=fr.w*(z/old-1),dy=fr.h*(z/old-1);
+    camBg.vx+=dx*(.5-qx);camBg.vy+=dy*(.5-qy);
+    camBg.zoom=z;
+    camBgEditDraw();
+  },{passive:false});
   const end=()=>{if(camBg.drag<0)return;camBg.drag=-1;camBgSaveCrop();camBgDraw();};
   c.addEventListener('pointerup',end);
   c.addEventListener('pointercancel',end);
@@ -3446,9 +3458,9 @@ function camBgEditMove(e,fr){
 function camBgFitRect(c){
   const bw=c.clientWidth,bh=c.clientHeight;
   const w=camBg.srcW||800,h=camBg.srcH||600;
-  const s=Math.min(bw/w,bh/h);
+  const s=Math.min(bw/w,bh/h)*camBg.zoom;
   const dw=w*s,dh=h*s;
-  return {x:(bw-dw)/2,y:(bh-dh)/2,w:dw,h:dh};
+  return {x:(bw-dw)/2+camBg.vx,y:(bh-dh)/2+camBg.vy,w:dw,h:dh};
 }
 function camBgEditDraw(){
   const c=$('camCorrEdit');
